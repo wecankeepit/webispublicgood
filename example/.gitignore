@@ -1,0 +1,5 @@
+dist/
+functions/site.json
+functions/node_modules/
+functions/.env
+__pycache__/

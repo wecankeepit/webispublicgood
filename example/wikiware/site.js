@@ -1,0 +1,76 @@
+/* eslint-disable */
+/**
+ * site.js: the prompt box with everything around it, for a site that needs nothing special: the visitor's own AI account, the record
+ * of the visit, and the asking. Its other half is server/site.js. A site calls it once, when its page is there:
+ *
+ *   startSite({ name: 'kites', server: 'https://...cloudfunctions.net/wikiware', copilot: { clientId: '' }, protect: ['#pay'], suggestions: ['...'] })
+ *
+ * `server` is the function's own address, because Hosting ends a request after 60 seconds. /or/** on the site's address must lead to the
+ * same function (a rewrite), so that a sign-in's cookie is the site's. `mark` is `marks.work` of the settings. All else is what box.js takes.
+ * The page's words go to the model with each question. On a page that shows someone's own things, mark those data-private, or pass
+ * `words: 'public'` and `watch: { words: 'public' }` and mark what may go along data-public.
+ */
+import { mount } from './box.js';
+import { ownAccount, accountWindow } from './account.js';
+import { visitRecorder, visitWatch } from './visit.js';
+
+/** A little work before each question, so that asking by the thousand costs something: a hash that begins with four zeros. */
+async function work(mark) {
+  const t = Date.now(), encoder = new TextEncoder();
+  for (let base = 0; ; base += 500) {
+    const hashes = await Promise.all(Array.from({ length: 500 }, (_, i) => crypto.subtle.digest('SHA-256', encoder.encode(`${t}:${mark}:${base + i}`))));
+    const at = hashes.findIndex((h) => { const b = new Uint8Array(h); return !b[0] && !b[1]; });
+    if (at >= 0) return { t, n: base + at };
+  }
+}
+
+/** What the page says now, for questions about it. Never what is marked as someone's own. */
+function pageText() {
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = [];
+  for (let node = walk.nextNode(), length = 0; node && length < 16_000; node = walk.nextNode()) {
+    const text = node.data.replace(/\s+/g, ' ').trim(), el = node.parentElement;
+    if (!text || el.closest('script,style,noscript,textarea,[data-private],[data-ref]') || !el.getClientRects().length) continue;
+    out.push(text); length += text.length + 1;
+  }
+  return out.join('\n').slice(0, 16_000);
+}
+
+function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = { clientId: '' }, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
+  const post = (body, leaving = false) => fetch(server, { method: 'POST', keepalive: leaving, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const visit = visitRecorder((part, leaving) => { post({ visit: part }, leaving).catch(() => {}); });
+  visitWatch((message) => visit.take('page', message), watch);
+
+  let box = null;
+  const own = ownAccount({ label: site, copilot, back, changed: () => account.changed?.(), problem: (said) => box?.tell(said) });
+  let draft = '';
+  const choices = accountWindow({ copilot, pick: (provider) => { void own.leave(provider, { draft }); } });
+  const account = {
+    get line() { return { ...own.line, busy: own.busy }; },
+    act(typed) { if (own.on) void own.signOut(); else { draft = typed; choices.open(); } },
+  };
+
+  box = mount({
+    name, site, account, words, attach: true,
+    note: 'Only you see your changes. What you type is saved to help improve the site and goes to AI models, some of them free services that may keep it.',
+    ...more,
+    onEvent(kind, detail) { if (kind === 'undone') visit.count('undo'); if (kind === 'reset') visit.count('reset'); onEvent(kind, detail); },
+    async ask({ page, target, css, files, messages }) {
+      const say = (words) => Object.assign(new Error(words), { say: words });
+      let res;
+      try {
+        const lent = own.on ? { pass: await own.pass() } : {};
+        res = await post({ page, text: words === 'all' ? pageText() : '', target, css, files, messages, ...lent, pow: await work(mark), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      } catch (error) { throw say(error instanceof TypeError ? 'The connection was lost. Your words are still here, so you can try again.' : error.message); }
+      const data = await res.json().catch(() => ({}));
+      if (data.account === 'signin') own.lost();
+      if (!res.ok) throw say(data.error || 'That did not work. Your words are still here, so you can try again.');
+      if (own.on) own.spent(data.cost);
+      return data;
+    },
+  });
+  if (own.luggage?.draft) box.open(own.luggage.draft);
+  void own.start();
+  return { ...box, own };
+}
+
+export { startSite };

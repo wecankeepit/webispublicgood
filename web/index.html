@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>humans generated language</title>
+<meta name="description" content="Original books by human authors, one line each, from the oldest to the newest.">
+<style>
+:root{--bg:#f3f5f6;--ink:#1a1f2b;--dim:#5f6878;--line:#d4d9e0;--rubric:#a8321c;--field:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--ink:#e6e9ef;--dim:#98a2b3;--line:#2b3240;--rubric:#f0957c;--field:#1a1f2a}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.45 "Avenir Next",Seravek,"Segoe UI",Roboto,sans-serif}
+header{padding:22px clamp(16px,5vw,64px) 0}
+h1{margin:0;font:500 clamp(23px,4.2vw,44px)/1.12 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:-.01em;text-wrap:balance}
+h1 span{color:var(--rubric);white-space:nowrap;font-variant-numeric:lining-nums}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:16px}
+fieldset{display:flex;border:1px solid var(--line);border-radius:6px;padding:0;margin:0;overflow:hidden}
+fieldset label{position:relative;cursor:pointer}
+fieldset input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+fieldset span{display:block;padding:8px 14px;color:var(--dim)}
+fieldset label+label span{border-left:1px solid var(--line)}
+fieldset input:checked+span{background:var(--ink);color:var(--bg)}
+fieldset input:focus-visible+span{outline:2px solid var(--rubric);outline-offset:-3px}
+form{display:flex;gap:8px;flex:1;min-width:230px;max-width:460px}
+#q{flex:1;min-width:0}
+#q,form button{font:inherit;font-size:16px;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 12px}
+form button{cursor:pointer}form button:hover{border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--rubric);outline-offset:1px}
+#rail{position:relative;height:42px;margin-top:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+#rail::before{content:"";position:absolute;left:0;right:0;top:9px;height:1px;background:var(--ink);opacity:.45}
+#rail i{position:absolute;top:5px;width:1px;height:9px;background:var(--ink);opacity:.6}
+#rail b{position:absolute;top:17px;transform:translateX(-50%);font-weight:400;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#here{position:absolute;top:2px;width:3px;height:15px;margin-left:-1px;border-radius:2px;background:var(--rubric)}
+#say{color:var(--dim);font-size:13px;min-height:19px;font-variant-numeric:tabular-nums}
+#list{flex:1;overflow-y:auto;overflow-anchor:none;border-top:1px solid var(--line);margin-top:8px;padding:6px clamp(16px,5vw,64px) 48px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) 2.4em;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font:18px/1.38 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.r p{margin:0;max-width:72ch;overflow-wrap:anywhere}
+.r em{font-style:normal;color:var(--rubric);font-variant-numeric:lining-nums tabular-nums}
+.r data{font:13px/1.9 "Avenir Next",Seravek,"Segoe UI",Roboto,sans-serif;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.r.hit{box-shadow:-10px 0 0 var(--bg),-13px 0 0 var(--rubric)}
+.m{padding:36px 0;color:var(--dim)}
+@media(max-width:560px){.r{font-size:17px}fieldset{width:100%}fieldset label{flex:1;text-align:center}form{max-width:none}}
+</style></head>
+<body><header><h1>humans generated language: <span id="ends"></span></h1>
+<div class="bar"><fieldset aria-label="Order of the list">
+<label><input type="radio" name="o" value="y" checked><span>year</span></label><label><input type="radio" name="o" value="a"><span>author</span></label><label><input type="radio" name="o" value="t"><span>title</span></label></fieldset>
+<form><input id="q" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button>Go</button></form></div>
+<div id="rail" role="slider" tabindex="0" aria-label="Place in the list" aria-valuemin="0" aria-valuemax="100"><div id="here"></div></div>
+<div id="say" role="status"></div></header>
+<main id="list" tabindex="0"><div class="m">Opening the list…</div></main>
+<script>
+const M=@META@,S=M.per,N=M.n,$=i=>document.getElementById(i),L=$('list'),R=$('rail'),cache=new Map(),starts={};
+const yr=y=>y<0?-y+' BCE':y<1000?y+' CE':''+y,WORDS={y:'Year, such as 1851 or 400 BCE',a:'Last name, such as austen',t:'First words of a title'};
+const SP={'ß':'ss','ø':'o','æ':'ae','œ':'oe','ł':'l','đ':'d','ð':'d','þ':'th','ı':'i'};
+const fold=s=>(s.toLowerCase().replace(/[ßøæœłđðþı]/g,c=>SP[c]).normalize('NFD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu)||[]).join(' ');
+const tkey=s=>fold(s).replace(/^(?:the|a|an) (?=\S)/,'')||'~',KEY={y:v=>+v[1],a:v=>fold(v[0])||'~',t:v=>tkey(v[2].replace(/ \([A-Z][^()]*\)$/,''))};
+async function part(k,i){const id=k+i;if(cache.has(id)){const v=cache.get(id);cache.delete(id);cache.set(id,v);return v}
+ const p=(async()=>{const r=await fetch(`d/${M.v}/${k}/${i}.gz`);if(!r.ok)throw Error('This part of the list did not load. Check your connection and try again.');
+  const x=new Uint8Array(await r.arrayBuffer());
+  return (x[0]==31&&x[1]==139?await new Response(new Blob([x]).stream().pipeThrough(new DecompressionStream('gzip'))).text():new TextDecoder().decode(x)).split('\n')})();
+ cache.set(id,p);p.catch(()=>cache.delete(id));while(cache.size>24)cache.delete(cache.keys().next().value);return p}
+const begin=k=>starts[k]??=fetch(`d/${M.v}/${k}.json`).then(r=>{if(!r.ok)throw Error('The list did not load. Try again.');return r.json()}).catch(e=>{delete starts[k];throw e});
+let o='y',a=0,b=0,busy=false,turn=0,hit=-1;
+const line=async i=>(await part(o,i/S|0))[i%S].split('\t');
+function make(v,i){const r=document.createElement('div'),p=document.createElement('p'),y=document.createElement('em'),n=document.createElement('data');r.className=i==hit?'r hit':'r';y.textContent=yr(+v[1]);p.append(v[0]+' ',y,' '+v[2]);n.textContent=n.value=v[3];r.append(p,n);return r}
+async function rows(i,j){const f=document.createDocumentFragment();for(;i<j;i++)f.append(make(await line(i),i));return f}
+async function show(i,mark=false){const me=++turn;busy=true;i=Math.max(0,Math.min(i,N-1));hit=mark?i:-1;const e=Math.min(N,i+60),f=await rows(i,e);if(me!=turn)return;a=i;b=e;L.replaceChildren(f);L.scrollTop=0;busy=false;place();if(a>0)await less()}
+async function more(){if(busy||b>=N)return;busy=true;const me=turn,e=Math.min(N,b+60),f=await rows(b,e);if(me!=turn)return;b=e;L.append(f);while(L.childElementCount>300){const h=L.firstChild.offsetHeight;L.firstChild.remove();a++;L.scrollTop-=h}busy=false}
+async function less(){if(busy||a<=0)return;busy=true;const me=turn,s=Math.max(0,a-60),f=await rows(s,a);if(me!=turn)return;const h=L.scrollHeight,t=L.scrollTop;a=s;L.prepend(f);L.scrollTop=t+L.scrollHeight-h;while(L.childElementCount>300){L.lastChild.remove();b--}busy=false}
+const oops=e=>{busy=false;$('say').textContent=e.message};
+function atTop(){const y=L.getBoundingClientRect().top+4,c=L.children;let l=0,h=c.length;while(l<h){const m=l+h>>1;if(c[m].getBoundingClientRect().bottom<y)l=m+1;else h=m}return Math.min(N-1,a+l)}
+let last='';
+function place(){const i=atTop(),x=(i/(N-1||1)*100);$('here').style.left=x+'%';R.setAttribute('aria-valuenow',Math.round(x));if(!note)$('say').textContent=`${(i+1).toLocaleString('en')} of ${N.toLocaleString('en')}`}
+let note='';
+L.addEventListener('scroll',()=>{if(L.scrollTop+L.clientHeight>L.scrollHeight-1500)more().catch(oops);else if(L.scrollTop<900)less().catch(oops);if(!busy&&Date.now()>quiet)note='';place()},{passive:true});
+let quiet=0;
+async function seek(q){const c=await begin(o),k=KEY[o];let l=0,h=c.length;while(l<h){const m=l+h>>1;if(c[m]<q)l=m+1;else h=m}const i=Math.max(0,l-1),x=await part(o,i);l=0;h=x.length;while(l<h){const m=l+h>>1;if(k(x[m].split('\t'))<q)l=m+1;else h=m}return i*S+l}
+function year(s){const m=s.replace(/[−–]/g,'-').match(/-?\d+/);if(!m)return NaN;const n=parseInt(m[0]);return /b/i.test(s)?-Math.abs(n):n}
+async function find(s,push=true){s=s.trim();if(!s)return;let q=o=='y'?year(s):o=='a'?fold(s):tkey(s);if(o=='y'&&isNaN(q)){tell('Type a year, such as 1851 or 400 BCE.');return}
+ let i=Math.min(await seek(q),N-1),v=await line(i),k=KEY[o](v),ok=o=='y'?k==q:k.startsWith(q);
+ if(!ok&&o=='a'&&q.includes(' ')){const w=q.split(' ').pop(),j=Math.min(await seek(w),N-1),u=await line(j);if(KEY.a(u).startsWith(w)){i=j;ok=true}}
+ tell(ok?'':o=='y'?`Nothing from ${yr(q)}. Showing what comes next.`:`Nothing starts with “${s}”. Showing what comes next.`);
+ if(push)history.replaceState(null,'','#'+o+'='+encodeURIComponent(s));await show(i,ok)}
+function tell(x){note=x;quiet=Date.now()+1500;if(x)$('say').textContent=x}
+async function ticks(){const c=await begin(o),k=o;R.querySelectorAll('i,b').forEach(e=>e.remove());const w=R.clientWidth,want=o=='y'?[2000,1900,1800,1950,1500,1980,2010,1990,1970,1960,1925,1850,1700,2015,2020,2005,1995,1000,1]:[...'smaetcbphdgrlfwnkijovyuzqx'],used=[[-1e9,-1e9],[w+1e9,w+1e9]];
+ for(const t of want){let l=0,h=c.length;while(l<h){const m=l+h>>1;if(c[m]<t)l=m+1;else h=m}const x=Math.max(0,l-.5)/c.length*w,half=o=='y'?19:8;if(x<half||x>w-half||used.some(u=>x-half<u[1]+6&&x+half>u[0]-6))continue;used.push([x-half,x+half]);const i=document.createElement('i'),b=document.createElement('b');i.style.left=b.style.left=x/w*100+'%';b.textContent=o=='y'?yr(t):t;R.append(i,b)}}
+async function order(k){o=k;document.querySelector(`input[value=${k}]`).checked=true;$('q').placeholder=WORDS[k];$('q').setAttribute('aria-label',WORDS[k]);$('q').inputMode='text';await ticks()}
+document.querySelectorAll('input[name=o]').forEach(e=>e.onchange=async()=>{try{$('q').value='';note='';history.replaceState(null,'',location.pathname);await order(e.value);await show(0)}catch(x){oops(x)}});
+document.querySelector('form').onsubmit=e=>{e.preventDefault();find($('q').value).catch(oops)};
+let drag=false,timer;const jump=e=>{const r=R.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));$('here').style.left=x*100+'%';clearTimeout(timer);timer=setTimeout(()=>{note='';show(Math.round(x*(N-1))).catch(oops)},drag=='move'?120:0)};
+R.onpointerdown=e=>{drag=true;R.setPointerCapture(e.pointerId);jump(e)};R.onpointermove=e=>{if(drag){drag='move';jump(e)}};R.onpointerup=R.onpointercancel=()=>drag=false;
+R.onkeydown=e=>{const d={ArrowRight:.01,ArrowUp:.01,ArrowLeft:-.01,ArrowDown:-.01,PageUp:.1,PageDown:-.1}[e.key];if(d){e.preventDefault();show(Math.round(atTop()+d*N)).catch(oops)}else if(e.key=='Home'||e.key=='End'){e.preventDefault();show(e.key=='Home'?0:N-1).catch(oops)}};
+addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>ticks().then(place).catch(oops),200)});
+async function begins(){const h=location.hash.match(/^#([yat])=(.+)/);await order(h?h[1]:'y');if(h){$('q').value=decodeURIComponent(h[2]);await find($('q').value,false)}else await show(0)}
+addEventListener('hashchange',()=>begins().catch(oops));
+$('ends').textContent=(M.ends[0]<0?-M.ends[0]+' BCE':yr(M.ends[0]))+'–'+yr(M.ends[1]);begins().catch(oops);
+</script></body></html>
