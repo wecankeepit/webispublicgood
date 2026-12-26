@@ -14,6 +14,10 @@ STYLE = """<style>
 body{height:calc(100vh - var(--wikiware-room,0px));height:calc(100dvh - var(--wikiware-room,0px))}
 #about{margin:4px 0 0;color:var(--dim);font-size:13px}#about a{color:inherit}
 </style>"""
+ICON = """<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath \
+d='M16 8C12 5 7 5 3 6v19c4-1 9-1 13 2 4-3 9-3 13-2V6c-4-1-9-1-13 2z' fill='%23fff' stroke='%23a33' stroke-width='2.5' stroke-linejoin='round'/%3E\
+%3Cpath d='M16 8v19' stroke='%23a33' stroke-width='2.5'/%3E%3C/svg%3E">
+"""
 
 
 def rows(table):
@@ -42,7 +46,7 @@ def main():
     script = re.search(r"<script>\n(.*?)</script>", page, re.S)
     (dist / "list.js").write_text(script.group(1), encoding="utf-8")   # a file of its own, so that the page needs no permission for scripts inside it
     page = page.replace(script.group(0), '<script src="list.js"></script>' + ('\n<script type="module" src="page.js"></script>' if site["server"] else ""))
-    page = once(page, "</head>", STYLE + "</head>")
+    page = once(page, "</head>", ICON + STYLE + "</head>")
     page = once(page, '<div id="say" role="status"></div>', '<div id="say" role="status"></div>\n<p id="about">An example: '
                 f'well-known books from <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. <a href="{CODE}" target="_blank" rel="noopener">How the list is made, and the code</a></p>')
     (dist / "index.html").write_text(page, encoding="utf-8")

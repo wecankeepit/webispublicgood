@@ -98,6 +98,6 @@ async function look(names, options = {}) {
 
 /** What a model is told of it, for the place where a site says how to read. */
 const WEB = `You can look things up outside this site: search the web, open public pages${pictures.on ? " and find pictures" : ""}. This server does it for you when "read" holds "search: <words>" (words only, no pictures), "https://..." (the words of that page)${pictures.on ? ' or "pictures: <one to four words for something that can be photographed: a thing, a place, a person, never the name or motto of a project>" (photographs and images that anyone may use, with their addresses)' : ""}, at most ${MOST} at a time. \
-Use it when the answer or the change needs something that isn't here or may have changed. Say where a fact from outside came from, with its address. "read" and these forms are between you and this server: to a visitor, say in everyday words what you can do or did.`;
+Use it when the answer or the change needs something that isn't here or may have changed: look before you tell a visitor that something isn't here. Say where a fact from outside came from, with its address. "read" and these forms are between you and this server: to a visitor, say in everyday words what you can do or did.`;
 
 module.exports = { mine, given, look, search, page: webpages.readPage, WEB, pictures: pictures.on, _test: { searchIn, call } };

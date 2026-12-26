@@ -123,11 +123,12 @@ const AIM = icon('M12 2v5|M12 17v5|M2 12h5|M17 12h5|M12 12h.01');
 
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
 
-/** A model's words as elements: paragraphs, lists, code, bold and links. Built piece by piece, so nothing in them is ever read as HTML. */
+/** A model's words as elements: paragraphs, lists, code, bold, italics and links. Built piece by piece, so nothing in them is ever read as HTML. */
 function rich(text) {
-  const inline = (line) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/).map((part, i) => {
+  const inline = (line) => line.split(/(\*\*[^*]+\*\*|\*[^\s*](?:[^*]*[^\s*])?\*(?!\w)|_[^\s_](?:[^_]*[^\s_])?_(?!\w)|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/).map((part, i) => {
     if (i % 2 === 0) return part;
     if (part.startsWith('**')) return make('strong', { textContent: part.slice(2, -2) });
+    if (/^[*_]/.test(part)) return make('em', { textContent: part.slice(1, -1) });
     if (part.startsWith('`')) return make('code', { textContent: part.slice(1, -1) });
     const [, words, href] = /^\[([^\]]+)\]\((.+)\)$/.exec(part) || [0, part, part];
     return make('a', { href, textContent: words, target: '_blank', rel: 'noopener noreferrer' });
