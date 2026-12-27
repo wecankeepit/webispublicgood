@@ -225,12 +225,15 @@ function mount(options) {
   // ---- How it sits in the page ------------------------------------------
   /** The page's own ground and letters, so that the box looks like a part of it. Read again when the page changes.
    *  A browser that darkens light pages by itself leaves out a page that says it has a dark look of its own. The box goes with the page. */
-  function dress() {
+  const isDark = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 128;
+  function ground() {
     const solid = (el) => { const c = inkOf(getComputedStyle(el).backgroundColor); return c && c[3] > 200 ? c : null; };
     // What can be seen: the topmost part that fills the window, else the page's own background.
     const filling = document.elementsFromPoint(2, innerHeight / 3).filter((el) => { const r = el.getBoundingClientRect(); return el !== host && r.width > innerWidth * 0.9 && r.height > innerHeight * 0.6; });
-    const bg = [...filling, document.body, html].reduce((found, el) => found || solid(el), null) || (getComputedStyle(html).colorScheme === 'dark' ? [18, 18, 18] : [255, 255, 255]);
-    const isDark = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 128;
+    return [...filling, document.body, html].reduce((found, el) => found || solid(el), null) || (getComputedStyle(html).colorScheme === 'dark' ? [18, 18, 18] : [255, 255, 255]);
+  }
+  function dress() {
+    const bg = ground();
     theme = isDark(bg) ? 'dark' : 'light';
     const own = getComputedStyle(html).colorScheme, said = (own === 'normal' && document.querySelector('meta[name="color-scheme"]')?.content) || own;
     const exempt = /only/.test(said) || (/dark/.test(said) && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -342,14 +345,14 @@ function mount(options) {
     return broke ? 'That would hide or cover something this page needs, so it was left as it was.'
       : nowhere ? 'Pictures were found, but not the place for them. Point at the part they should stand beside, and ask again.' : '';
   }
-  /** Whether anyone could see this change. */
+  /** What anyone would see of this change: null for nothing, else the page's ground with it. */
   function shows(css) {
     wear(state.changes, STILL);
     const before = looks(host);
     wear([...state.changes, { css }], STILL);
-    const same = looks(host) === before;
+    const seen = looks(host) === before ? null : ground();
     wear(state.changes);
-    return !same;
+    return seen;
   }
   // Something protected may show up only later, a warning for one, or get lost only in another window size or state of the page.
   // So whenever the page moves, a part that isn't well to be seen is looked at without the changes too, and a change that
@@ -464,18 +467,25 @@ function mount(options) {
       const put = (content) => ask({ wish: text, page: outline({ host, words, closed, theme }), target: at, css: state.changes.map((c) => c.css).join('\n'), changes: state.changes, files: sent,
         messages: [...before, { role: 'user', content }].slice(-7) });
       let answer = await put(text);
+      // Light or dark, when the words ask that of the page's background and of nothing else.
+      const shades = new Set((text.toLowerCase().match(/\b(light|pale|white|dark|black)\b/g) || []).map((w) => (/dark|black/.test(w) ? 'dark' : 'light')));
+      const shade = !aim && shades.size === 1 && /\b(background|theme|mode)\b/i.test(text) && !/\b(text|letter|font|word|title|heading|button|link|card|panel|box|row|table|picture|not|less|than|without)s?\b/i.test(text) ? [...shades][0] : '';
       // A model may change the whole page when one part was pointed at, or something that isn't there: it is told so and asked once more.
       const flaw = (found) => {
         const { css } = safeRules(found.css);
         if (!css || found.pictures?.length) return '';
         if (aim?.isConnected && !reaches(css, aim)) return 'This is about the part I pointed at, <pointed-at>, and the change has to be on that part.';
-        return !own?.take(found) && worn(css) && !shows(css) ? 'Your last CSS changed nothing that can be seen: its selectors or values don\'t fit this page. Use the names and colors in <page>, with plain values such as #bfb.' : '';
+        if (own?.take(found) || !worn(css)) return '';
+        const seen = shows(css);
+        if (!seen) return 'Your last CSS changed nothing that can be seen: its selectors or values don\'t fit this page. Use the names and colors in <page>, with plain values such as #bfb.';
+        // A page with two looks may have got the color in the one that isn't showing.
+        return shade && isDark(seen) !== (shade === 'dark') ? `With your last CSS the page's background came out as rgb(${seen.slice(0, 3)}), which is not ${shade}. The page shows its ${theme} look now: that look has to get the ${shade} background I asked for.` : '';
       };
-      const wrong = flaw(answer);
+      const wrong = flaw(answer), missed = shade && /came out as/.test(wrong);
       if (wrong) {
         const again = await put(`${text}\n\n(${wrong})`).catch(() => null);
         if (again && safeRules(again.css).css && !flaw(again)) answer = again;
-        else if (!aim?.isConnected || reaches(safeRules(answer.css).css, aim)) answer = { ...answer, css: '', say: 'That changed nothing that can be seen, so the page is as it was. Try saying it another way.' };
+        else if (!aim?.isConnected || reaches(safeRules(answer.css).css, aim)) answer = { ...answer, css: '', say: missed ? `The background didn't come out ${shade}, so the page is as it was. Try again, or name the color.` : 'That changed nothing that can be seen, so the page is as it was. Try saying it another way.' };
       }
       // One of many parts with the same name was meant, unless the words say more.
       if (aim?.isConnected && answer.css && !/\b(all|every\w*|each|both|these|those|others?|whole|entire|any)\b/i.test(text)) answer = { ...answer, css: narrow(safeRules(answer.css).css, aim) };

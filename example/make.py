@@ -52,7 +52,8 @@ def main():
     (dist / "index.html").write_text(page, encoding="utf-8")
 
     if site["server"]:
-        (dist / "page.js").write_text(once((HERE / "page.js").read_text(), "@SERVER@", site["server"]))
+        page = once((HERE / "page.js").read_text(), "@SERVER@", site["server"])
+        (dist / "page.js").write_text(once(page, "@GATEWAY@", "yes" if site.get("gateway") else ""))
         (dist / "wikiware").mkdir()
         for f in (HERE / "wikiware").glob("*.js"):
             shutil.copy(f, dist / "wikiware")

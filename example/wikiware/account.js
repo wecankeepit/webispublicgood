@@ -39,6 +39,8 @@ function gatewayWindow(address, { changed, closed, problem }) {
     if (data.type === 'bw-ready') { if (!ready) { ready = true; open(); changed(); } return; }
     // Nothing of theirs to ask yet: the window stays open and explains, and this page goes back to what it had.
     if (data.type === 'bw-failed' && data.kind === 'not_paired') { const words = 'Bloomwinnow asks your subscriptions through open-source software on a computer of yours. Its window says how to get it.'; if (!ready) problem(words); return end(words); }
+    // Turned away before anything was asked: the person said no, or the site isn't one it answers.
+    if (data.type === 'bw-failed' && !data.id) { const words = String(data.say || 'Bloomwinnow did not let this site ask.').slice(0, 200); if (!ready) problem(words); return end(words); }
     const one = waiting.get(data.id);
     if (!one) return;
     if (data.type === 'bw-progress') { doing = typeof data.plan === 'string' && data.plan ? `${data.plan.slice(0, 40)} is ${data.state === 'queued' ? 'next' : 'working on it'}` : ''; changed(); return; }
