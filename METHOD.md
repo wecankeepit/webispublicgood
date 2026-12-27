@@ -3,6 +3,9 @@
 This describes the method, not the code. The input is a very large pile of catalogue records: each has a title, usually a name and a year, often a language, and
 describes one edition of something. The output is one line for each original work.
 
+It is written the way we would do it if we started again today, on home computers and an ordinary AI subscription. The first list took months and many detours to get here.
+With what is below we would expect about a week.
+
 ## What counts
 
 Two questions decide about every record.
@@ -16,49 +19,82 @@ A book without a named person stays in the list, without a name.
 ## The steps
 
 ```
-records  = read(pile), keeping books only
-entries  = group(records, by = (last name, plain title))        # exact, no model
-for entry in entries:
-    entry.english = the English title of one of its own editions
-                    or translate(entry.title)
-entries  = group(entries, by = (last name, plain english title)) # translations meet here
+0. exam, before anything else
+   famous = about 150 books everybody knows, looked up by name after every step
+   judged = a few thousand pairs answered by the best model: easy ones, hard ones, random ones
+   every step reports two numbers: wrong joins AND missed joins
 
-pairs    = for each entry, the few others most like it
-           (shared rare words in title, name and notes; years and volume numbers may differ)
-for a, b in pairs:
-    p = same_work(a, b)                                          # small model, 0 to 1
-    if p > 0.9 and nothing contradicts: join(a, b)
-    if the titles carry different numbers: ask for more, p > 0.95
+1. read the pile once
+   keep every field: all names, title, original title, year, pages, language, ISBN
+   set nothing aside silently: count it, and say why
 
-for work in works:
-    work.year = earliest believable year of a complete edition
-    work.line = last name, year, english title, (language when translated)
+2. clean, then collapse
+   names  = one form for each: scripts, spellings, surname first or last, no comma
+   rows   = group(records, by = (name, plain title))                 # exact, no model
+
+3. translate
+   row.english = the English title of one of its own editions
+                 or translate(row.title)
+
+4. much printed authors
+   for each of several thousand authors:
+       a large model sorts the author's most catalogued rows into works
+       a small one places the remaining rows into those works, or into none
+
+5. candidates: for EVERY row, also those that arrive late
+   pairs  = same title, about the same year, ANY author
+          + same author, similar title
+          + same original title
+          + same ISBN                                                # not tried yet
+
+6. judge, cheapest first
+   labels = a large model answers a sample of pairs, from every period and every route
+   small network on plain facts (pages, years, rare words, names)    # settles about two thirds
+   small language model on home computers                            # settles most of the rest
+   large model                                                       # only for unsure pairs of well-known books
+
+7. join, the surest pairs first
+   if p > 0.85 and nothing between the two groups was judged different: join
+   if A = B and B = C: judge A and C as well
+   a weakly tied row may leave a large group; its main row may not
+   work.year = the earliest year that holds a real share, about a tenth, of its records
+   work.line = last name, year, english title, (language when translated)
+
+8. check the finished table, not the steps
+   look up the famous books again
+   search for the same author and title on two lines
+   a large model judges random joins and random pairs left apart
+   repair, build again, and only then publish
 ```
 
 **Plain title** means small letters, no accents or punctuation, and no words about the edition, such as "2nd ed., revised".
 
 **Translating.** Most titles are short, and short titles are hard: a title can be a name, or the known English title can differ from a literal translation. So a title that an English
-edition already gives comes first. The rest is translated by models: hosted ones for part of it, small open translation models on ordinary home computers for the rest. The most
-reprinted books get a second look, for the title that readers know.
+edition already gives comes first. Models translate the rest: small open ones on home computers for most of it, hosted ones for the remainder, many titles in one plain request.
 
-**Same work or not.** Asking a large model about every pair would cost far too much. A large model judged a sample of pairs instead, and a small multilingual one learned from those
-answers. It runs on a home graphics card and reads each pair as two short entries, in either order. On pairs kept aside, about 95 of 100 joins above the limit agreed with the large
-model. It finds well under half of the hard duplicates: the limit is set so that it would rather leave two lines for one book than put two books on one line.
+**Same work or not.** Asking a large model about every pair would cost far too much. It answers a sample instead, and small models learn from those answers. Agreement with the large
+model, on pairs kept aside: about 97 of 100 direct joins are right, and about 95 of 100 where two rows meet only through a third.
 
-**Joining** makes groups: if A is B and B is C, all three are one book. That goes wrong when one link is wrong, so a group that also holds two entries the model finds clearly
-different, or that grows too large, is taken apart and put together again from its surest pairs, and never across that difference. Entries more than 120 years apart aren't joined.
+## What we would do differently
+
+- **Everything roughly, then better.** We spent months on the oldest books alone and on a separate list of their authors. A rough pass over the whole pile would have shown the real problems in days.
+- **Measure what is missed.** Counting only wrong joins rewards never joining. One early step was right 92 times in 100 and found about one in six of the matches it should have.
+- **Never require the last name to match.** A name written without a comma, or in another script, looks like another person. Those pairs were never compared, so no model could find them.
+- **The large model is the teacher, not the worker.** One question for each record would have taken decades with free services. A small, well-chosen set of answers was enough to teach models that run at home.
+- **Teach from the whole range.** At the same limit, a small model taught on old books found 54 of 100 duplicates in the exam. Taught again on all periods, it found 95.
 
 ## What went wrong, and how it showed
 
 - **Books went missing while every total was right.** Counting records before and after each step proves that none got lost on the way. It says nothing about those that were turned away
   at the door. Looking up a hundred and fifty famous books by hand found the gap at once.
-- **A year in another calendar.** One edition dated 1347 for 1968 made a modern novel look medieval, and each half of the work left it to the other half. Such years are now
-  found by how far they lie from those of the other editions.
-- **An omnibus joins its contents.** One volume with two novels in it links both, and everything linked to either. Mixed lines like that are now found and split again.
-- **Numbers are not decoration.** "Part 1" and "Part 2" look nearly alike to a model and are different books for a reader, except where they are volumes of one.
-- **A model's answers are not a measure of themselves.** The 95 in 100 is agreement with another model, not with a librarian. Random samples of the joins are read as well.
+- **A side door.** Those missing books were then added at the end, after the comparison. So Alice in Wonderland stood in the list twice, once under its author's Chinese name.
+- **A year in another calendar.** One edition dated 1347 for 1968 made a modern novel look medieval. More generally, one badly dated row can move a famous book by decades: hence the share of the records a year needs.
+- **An omnibus joins its contents.** One volume with two novels in it links both, and everything linked to either. Mixed lines like that have to be found and split again.
+- **A safeguard did harm.** A check that splits doubtful groups first threw the main editions of some of the best-known books out of their own groups. It showed only because the most catalogued lines were read afterwards.
+- **Numbers are not decoration.** "Part 1" and "Part 2" look nearly alike to a model. They can be volumes of one work or two different books.
+- **A model's answers are not a measure of themselves.** The 97 in 100 is agreement with another model, not with a librarian. Random samples of the joins are read as well.
 
 ## What it can't tell
 
-The list is only as good as the catalogues: languages with few catalogued books have few lines. Some books still have two lines, some titles are translated clumsily, and
-a few years are those of a later edition. The score says how much was catalogued, not how good a book is.
+The list is only as good as the catalogues: languages with few catalogued books have few lines. Some books still have two lines, mostly rare ones with little to compare. A few joins are wrong,
+some titles are translated clumsily, and a few years are those of a later edition. The score says how much was catalogued, not how good a book is.

@@ -15,7 +15,7 @@ const ACCOUNTS = {
 };
 /** For `gateway`, in both functions below: asks the subscriptions a person already has, through onebrowser, open-source software on a computer of their own. Bloomwinnow carries the
  *  questions to that computer, so the window that opens and its sign-in are Bloomwinnow's, and it says so there. A site that passes this posts through `through`. */
-const BLOOMWINNOW = { title: 'onebrowser', window: 'https://bloomwinnow.web.app/ask-for.html', lead: 'Subscribe to Gemini, Claude, ChatGPT, etc?',
+const BLOOMWINNOW = { title: 'onebrowser', window: 'https://bloomwinnow.web.app/ask-for.html', lead: 'Subscribe to Gemini, Claude, ChatGPT, etc?', needs: 'Runs on a computer of your own',
   icon: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='5'%20fill='%23111'/%3E%3Crect%20x='5'%20y='6'%20width='22'%20height='20'%20rx='2.5'%20fill='none'%20stroke='%23fff'%20stroke-width='2'/%3E%3Cpath%20d='M5%2011.5h22M14%2016l2.5-1.5v8.5'%20fill='none'%20stroke='%23fff'%20stroke-width='2'/%3E%3C/svg%3E" };
 
 /**
@@ -40,14 +40,14 @@ function gatewayWindow(address, { changed, closed, problem }) {
     if (data.type === 'bw-ready') { if (!ready) { ready = true; open(); changed(); } return; }
     // Nothing of theirs to ask yet: the window stays open and explains, and this page goes back to what it had.
     if (data.type === 'bw-failed' && data.kind === 'not_paired') { const words = 'onebrowser asks your subscriptions from a computer of yours. It is open-source software, and the window that opened says how to get it.'; if (!ready) problem(words); return end(words); }
-    // Turned away before anything was asked: the person said no, or the site isn't one it answers.
-    if (data.type === 'bw-failed' && !data.id) { const words = String(data.say || 'This site was not allowed to ask.').slice(0, 200); if (!ready) problem(words); return end(words); }
+    // Turned away before anything was asked. Somebody who said no there needs no word about it here; any other reason is told.
+    if (data.type === 'bw-failed' && !data.id) { const words = String(data.say || 'This site was not allowed to ask.').slice(0, 200); if (!ready && data.kind !== 'denied') problem(words); return end(words); }
     const one = waiting.get(data.id);
     if (!one) return;
-    if (data.type === 'bw-progress') { doing = typeof data.plan === 'string' && data.plan ? `${data.plan.slice(0, 40)} is ${data.state === 'queued' ? 'next' : 'working on it'}` : ''; changed(); return; }
+    if (data.type === 'bw-progress') { if (data.council) one.heard?.(data.council); doing = typeof data.plan === 'string' && data.plan ? `${data.plan.slice(0, 40)} is ${data.state === 'queued' ? 'next' : 'working on it'}` : ''; changed(); return; }
     if (data.type !== 'bw-answer' && data.type !== 'bw-failed') return;
     waiting.delete(data.id); doing = ''; changed();
-    if (data.type === 'bw-answer' && typeof data.text === 'string') one.yes({ text: data.text, by: String(data.by || '').slice(0, 80) });
+    if (data.type === 'bw-answer' && typeof data.text === 'string') one.yes({ text: data.text, by: String(data.by || '').slice(0, 80), ...(data.council ? { council: data.council } : {}) });
     else one.no(new Error(String(data.say || 'No answer came.').slice(0, 400)));
   }
   addEventListener('message', hear);
@@ -55,12 +55,16 @@ function gatewayWindow(address, { changed, closed, problem }) {
   return {
     get ready() { return ready; },
     get doing() { return doing; },
-    async put(prompt) {
+    /** `ais`: how many of their plans to ask, up to three, which then grade each other. `heard` gets how far they are, `stop` (an AbortSignal) ends it. */
+    async put(prompt, { ais = 1, heard, stop } = {}) {
       if (!ready) win.focus();
       await opened;
       if (over) throw new Error(over);
       const id = `${Date.now()}-${count += 1}`;
-      return new Promise((yes, no) => { waiting.set(id, { yes, no }); say({ type: 'bw-ask', id, prompt }); });
+      return new Promise((yes, no) => {
+        waiting.set(id, { yes, no, heard }); say({ type: 'bw-ask', id, prompt, ...(ais > 1 ? { ais } : {}) });
+        stop?.addEventListener('abort', () => say({ type: 'bw-stop', id }), { once: true });
+      });
     },
     close() { end('The question was stopped.'); win.close(); },
   };
@@ -135,6 +139,8 @@ function ownAccount({ label, copilot = null, free = true, gateway = null, back =
     get on() { return !!plans || state.signedIn; },
     /** Whether the gateway's window answers now, so that there is no pass to lend. */
     get plans() { return !!plans; },
+    /** Whether it can be asked already: the person has signed in and allowed this site there. */
+    get ready() { return !!plans?.ready; },
     get busy() { return busy; },
     get using() { return plans ? 'your own subscriptions' : who(state.provider).on; },
     get state() { return state; },
@@ -192,6 +198,11 @@ function ownAccount({ label, copilot = null, free = true, gateway = null, back =
         answers.push(got.text); kept = data.kept || {}; by = got.by;
       }
     },
+    /**
+     * One question to several of the person's own plans, for a site that compares AIs: { text, by, council }. `council` is { stage, seats, answers, grades, writer? }
+     * as the gateway tells it (bloomwinnow, src/ask/protocol.ts). With one plan there is one answer and no grades.
+     */
+    council(prompt, how) { return plans ? plans.put(prompt, how) : Promise.reject(new Error(`${gateway.title}\u2019s window is closed.`)); },
     /** After an answer: what it cost, and what is left. */
     spent(cost) {
       if (plans) return;
@@ -205,7 +216,7 @@ function ownAccount({ label, copilot = null, free = true, gateway = null, back =
 }
 
 /**
- * The window with the accounts to choose from. `copilot` is listed only with a client id; `gateway` ({ title, icon, lead? }) when given. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
+ * The window with the accounts to choose from. `copilot` is listed only with a client id; `gateway` ({ title, icon, lead?, needs? }) when given. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
  * its colors with --signin-bg, --signin-ink, --signin-soft, --signin-edge and --signin-hover.
  */
 function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
@@ -226,6 +237,7 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
     .close:hover, .choice:hover { background: var(--signin-hover, #f1f5f9); }
     .choice svg, .choice img { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; margin-top: -10px; fill: currentColor; }
     .lead { display: block; margin-bottom: 3px; font-size: 13px; line-height: 1.3; text-wrap: balance; color: var(--signin-soft, #666); }
+    small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.3; color: var(--signin-soft, #666); }
   </style>
   <dialog aria-labelledby="title" aria-describedby="text">
     <button type="button" class="close" aria-label="Close">\u00d7</button>
@@ -242,7 +254,8 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
     Object.assign(choice, { type: 'button', className: 'choice' });
     choice.dataset.account = 'plans';
     const image = Object.assign(document.createElement('img'), { src: gateway.icon, alt: '' });
-    choice.append(image, ...(gateway.lead ? [Object.assign(document.createElement('span'), { className: 'lead', textContent: `${gateway.lead} ` })] : []), `Continue with ${gateway.title}`);
+    choice.append(image, ...(gateway.lead ? [Object.assign(document.createElement('span'), { className: 'lead', textContent: `${gateway.lead} ` })] : []), `Continue with ${gateway.title}`,
+      ...(gateway.needs ? [Object.assign(document.createElement('small'), { textContent: ` ${gateway.needs}` })] : []));
     root.querySelector('.list').append(choice);
   }
   const dialog = root.querySelector('dialog');

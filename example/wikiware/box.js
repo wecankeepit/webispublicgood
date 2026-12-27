@@ -51,6 +51,9 @@ import { CREDIT, safePictures, pictureKeeper } from './pictures.js';
 
 const FILES = 4, FILE_CHARS = 60_000, KEPT = 40, LOW = 600;   // LOW: a window this low has no room for the page beside the open box
 
+// The word "wikiware" in Special Elite (Apache License 2.0), as outlines, so that no page has to load the font. It stands before what the row and the empty field say.
+const BRAND = '<svg class="brand" viewBox="0 0 540 150" aria-hidden="true"><rect width="540" height="150" rx="12"/><path fill="#ffe119" stroke="#ffe119" d="M97 55l-1 2-6 4-3 3-3 21-2 2 1 2-1 9-5 3-4-2-3-7 0-7-2-6-2-9-1-1-7 3 4 1 1 4-4 14 1 3-2 5-3 2-6-1-2-7 1-3-4-5 0-10-5-15-5 2-3-5 1-3 4-2 14 1 4 2-1 3-4 2-1 3 3 17 1 2 3-2 0-6 2-5 1-7-3-5 2-3 10-2 9 1 13-2 6 1zM70 56l-1-1-1 2zM81 62l-7-4-2 2 0 11 4 9 2-1 1-2zM131 39l-2 5-3 3-7-1-3-3 0-6 5-4 3 0 3 1zM155 98l-1 3-3 1-7-2-2-3-2 0-14 4-6 0-9 3-5-1-4-5 1-2 5-1 13 0 4-1 0-29-1-3-3-2-9 2-9-2-1-2 1-3 2-1 11-1 10 1 4 1 2 5 0 4-2 2 3 5 1 20 2 2 10-1 8 4z"/><path fill="#3cb44b" stroke="#3cb44b" d="M215 98l-2 3-3 1-5 0-2-1-5 2-9-3-1-1 0-4 4 0-3-1 1-3 0-4-5-7-3-1-7 6-2 6 2 2 4 0 3 3 0 2-2 0 0 1-11 2-8 0-3-2-2-3 1-2 3 0 6-5 1-14-1-33-2-2-8-2 0-3 1-2 6-1 9 2 1 39 3 0 12-11-1-7 1-1 0-1 5 0 5-1 6 0 5 0 3 1 0 5-7 2-4 0-4 1-7 7-2 6 11 14 2 5 11 0zM250 39l-2 5-3 3-7-1-4-3 1-6 5-4 3 0 3 1zM274 98l-2 3-2 1-7-2-2-3-2 0-14 4-6 0-9 3-5-1-4-5 1-2 5-1 13 0 4-1 0-29-1-3-3-2-9 2-9-2-2-2 1-3 3-1 11-1 10 1 4 1 2 5 0 4-2 2 3 5 1 20 2 2 10-1 8 4z"/><path fill="#fabed4" stroke="#fabed4" d="M341 55l-1 2-7 4-2 3-3 21-3 2 2 2-2 9-4 3-5-2-2-7-1-7-2-6-1-9-1-1-7 3 3 1 2 4-4 14 0 3-2 5-3 2-5-1-2-7 0-3-3-5-1-10-4-15-6 2-3-5 2-3 3-2 14 1 5 2-1 3-4 2-2 3 3 17 2 2 2-2 1-6 2-5 0-7-2-5 1-3 11-2 9 1 12-2 7 1zM313 56l-1-1 0 2zM325 62l-7-4-3 2 0 11 5 9 1-1 1-2zM398 91l-2 6-7 3-3-1-6-3-3 2-11 2-9 0-3-1 0-1-2 1-2-1-5-8 1-6 4-7 6-4 2 1 9 0 4-2 8-2 2-3-1-4-3-3-3-3-3 0-6 0-2 2-1 7-2 3-4 1-4-1-3-6 3-9 11-4 5 0 8 1 6 3 3 4 2 6 0 15 2 15 2 0 3-4 3 0zM381 79l-1-4-7 3-14 2-6 5 0 5 2 2 6 2 6 1 6-1 3-2 4-5zM455 64l-3 6-8 0-3-4 0-7-4 0-3 2-3 3-5 3-4 9 1 14 2 3 8 0 0 3 2-1 1 1-1 3-6-1-2 1 1 2-2 0-8 0-4 0-2-1-7 1-4-1 0-2 3-3 6 0 4-3 1-2 1-8-2-21-2-2-5 1-4-1-2-3 2-3 15-1 2 1 2 4 2 1 9-5 10-2 4 1 4 3zM506 90l-1 3-4 4-10 4-9 1-5-1-8-5-5-7-4-11 1-11 4-8 4-5 12-4 6 0 9 4 6 5 2 5 2 3-1 9-3 2-10-1-19 1-5 2 0 3 6 7 7 4 9 1 10-8 6 0zM499 70l-2-8-1 0-8-3-5-2-6 2-7 4-2 5 2 3 7 1 18 0z"/></svg>';
+
 const STYLE = `
   :host{all:initial}
   *{box-sizing:border-box;font-family:inherit}
@@ -67,6 +70,11 @@ const STYLE = `
   .row{flex:1;min-width:0;height:34px;padding:0 12px;border:1px solid var(--edge);border-radius:10px;color:var(--soft);font-size:13px;text-align:left;display:flex;align-items:center;gap:8px;position:relative}
   .row::after{content:'';position:absolute;inset:-7px 0}
   .row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .brand{width:65px;height:18px;fill:#000;stroke:none;stroke-width:4;pointer-events:none}
+  form{position:relative}
+  form .brand{position:absolute;left:16px;top:13px;width:72px;height:20px}
+  textarea:placeholder-shown{text-indent:80px}
+  textarea:not(:placeholder-shown)+.brand{display:none}
   .row:hover,.row.news{color:var(--ink);border-color:var(--soft)}
   .row.news{font-weight:600}
   svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -178,10 +186,10 @@ function mount(options) {
     <section class="box" aria-label="Ask or change this site">
       <button class="bubble" type="button" hidden>${BUBBLE}</button>
       <div class="line above" hidden></div>
-      <div class="line"><button class="row" type="button" aria-expanded="false"><span></span>${UP}</button><slot${mark ? ' class="mark"' : ''}></slot></div>
+      <div class="line"><button class="row" type="button" aria-expanded="false">${BRAND}<span></span>${UP}</button><slot${mark ? ' class="mark"' : ''}></slot></div>
       <div class="open" hidden>
         <div class="chips"></div>
-        <form><textarea id="wish" maxlength="4000"></textarea>
+        <form><textarea id="wish" maxlength="4000"></textarea>${BRAND}
           <div class="tools"><button type="button" class="clip" aria-label="Attach files" title="Attach files" hidden>${CLIP}</button><input type="file" multiple hidden>
             <button type="button" class="point" title="Point at a part of the page">${AIM}<span>Point at it</span></button>
             <div class="files"></div><button type="button" class="fold" aria-label="Fold into one row" title="Fold into one row">${DOWN}</button><button class="go" aria-label="Send" title="Send" disabled>${SEND}</button></div></form>

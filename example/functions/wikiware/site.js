@@ -109,7 +109,7 @@ async function wish(body, address, started) {
     const files = await sourceFiles();
     try {
         const answer = await turns.answerTurn({
-            messages, instructions: INSTRUCTIONS, open: files.length ? openFiles : null, web, pictures: true, files: body.files,
+            messages, instructions: INSTRUCTIONS, open: files.length ? openFiles : null, web, pictures: true, files: body.files, zone: text(body.zone, 60),
             context: [
                 ["pointed-at", target],
                 ["page", text(body.page, 24_000), "tag#id.classes, width x height, letter size, color"],
