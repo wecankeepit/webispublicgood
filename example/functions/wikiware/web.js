@@ -13,6 +13,7 @@
  */
 const pictures = require("./pictures");
 const webpages = require("./webpages");
+const { site: SITE } = require("./settings");
 
 const TIME_MS = 12_000;
 const RESULTS = 6;
@@ -96,8 +97,36 @@ async function look(names, options = {}) {
     return { text: got.map((g) => g.text).join("\n"), pictures: got.flatMap((g) => g.pictures || []) };
 }
 
+/* ── An answer that says more than was looked up ──
+   A small free model may write "I looked it up" and an address it made up, with a wrong answer, or turn a question away as none of the
+   site's business. The server knows what was looked up and which addresses were given, so it need not take the model's word. */
+const LOOKED = /\bsearch results\b|\bI(?:['\u2019]ve| have| just)? (?:searched|looked (?:it|this|that|up|online)|found online|checked online)\b|\baccording to (?:a |the |my )?(?:web|online|internet|search)\b/i;
+const WOULD = /\b(?:I(?:['\u2019]d| would| will|['\u2019]ll)? (?:need|have) to|I['\u2019]ll|let me) (?:first )?(?:look (?:it|this|that|up)|search|check online)\b/i;
+const TURNED_AWAY = /\b(?:outside|beyond)\b[^.!?\n]{0,30}\b(?:scope|expertise|purview)\b|\bnot (?:within|in) (?:the|my) scope\b/i;
+const LOOK_NOW = 'Look it up now: answer with only {"read": ["search: <words>"]}.';
+const bare = (x) => String(x).replace(/&amp;/g, "&").replace(/https?:\/\/(?:www\.)?/gi, "").toLowerCase();
+/** The addresses in a text that none of `seen` holds, the site's own aside. */
+function madeUp(text, seen) {
+    const known = seen.map(bare).join("\n");
+    return [...new Set(String(text).match(/https?:\/\/[^\s<>()[\]"'`*]+/gi) || [])].map((a) => a.replace(/[.,;:!?]+$/, "")).filter((a) => !bare(a).startsWith(bare(SITE.address)) && !known.includes(bare(a).replace(/\/$/, "")));
+}
+/** What is wrong with an answer's words, or null: { problem } to ask again with, `away` when it only turned the question away. `looked`: whether something was looked up outside. */
+function unfounded(reply, seen, looked) {
+    const [address] = madeUp(reply, seen);
+    if (address) return { problem: `Your answer names ${address.slice(0, 200)}, and nobody gave you that address. ${looked ? "Name only addresses from what was looked up, copied exactly." : LOOK_NOW}` };
+    if (looked) return null;
+    if (LOOKED.test(reply)) return { problem: `Your answer says that something was looked up, and nothing was. ${LOOK_NOW}` };
+    if (WOULD.test(reply) && reply.length < 600) return { away: true, problem: `Your answer only says that it could be looked up. ${LOOK_NOW}` };
+    return TURNED_AWAY.test(reply) ? { away: true, problem: `A question about anything may be answered here. ${LOOK_NOW}` } : null;
+}
+/** The same words without the addresses that nobody gave. */
+function without(reply, seen) {
+    for (const a of madeUp(reply, seen)) reply = reply.replaceAll(`](${a})`, "]").replaceAll(a, "");
+    return reply.replace(/\[([^\][]*)\](?!\()/g, "$1").replace(/\s*\((?:source|link|see)?:?\s*\)/gi, "");
+}
+
 /** What a model is told of it, for the place where a site says how to read. */
 const WEB = `You can look things up outside this site: search the web, open public pages${pictures.on ? " and find pictures" : ""}. This server does it for you when "read" holds "search: <words>" (words only, no pictures), "https://..." (the words of that page)${pictures.on ? ' or "pictures: <one to four words for something that can be photographed: a thing, a place, a person, never the name or motto of a project>" (photographs and images that anyone may use, with their addresses)' : ""}, at most ${MOST} at a time. \
 Use it when the answer or the change needs something that isn't here or may have changed: look before you tell a visitor that something isn't here. Say where a fact from outside came from, with its address. "read" and these forms are between you and this server: to a visitor, say in everyday words what you can do or did.`;
 
-module.exports = { mine, given, look, search, page: webpages.readPage, WEB, pictures: pictures.on, _test: { searchIn, call } };
+module.exports = { mine, given, unfounded, without, look, search, page: webpages.readPage, WEB, pictures: pictures.on, _test: { searchIn, call } };

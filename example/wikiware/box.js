@@ -46,7 +46,7 @@
  * Own kinds of change: `take(answer)` gives the checked fields of an answer that belong to the site, or null. They are kept with the
  * change. `wear(changes)` puts all that are on now on the page, before it returns.
  */
-import { safeRules, lineOf, outline, measure, lost, inkOf } from './look.js';
+import { safeRules, lineOf, outline, measure, lost, inkOf, wordsOf, inksFor, reaches, narrow, looks, groundOf } from './look.js';
 import { CREDIT, safePictures, pictureKeeper } from './pictures.js';
 
 const FILES = 4, FILE_CHARS = 60_000, KEPT = 40, LOW = 600;   // LOW: a window this low has no room for the page beside the open box
@@ -55,7 +55,7 @@ const STYLE = `
   :host{all:initial}
   *{box-sizing:border-box;font-family:inherit}
   [hidden]{display:none!important}
-  .box{position:relative;color:var(--ink);background:var(--bg);border-top:1px solid var(--edge);font-size:15px;line-height:1.4;padding:6px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .box{position:relative;color:var(--ink);background:var(--bg);border-top:1px solid var(--edge);font-size:15px;line-height:1.4;padding:6px calc(max(10px,env(safe-area-inset-right)) + var(--story-width,0px)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
   .line,.open{max-width:700px;margin:0 auto}
   .line{display:flex;align-items:center;gap:6px}
   slot{flex:none;display:block}
@@ -70,7 +70,7 @@ const STYLE = `
   .row:hover,.row.news{color:var(--ink);border-color:var(--soft)}
   .row.news{font-weight:600}
   svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .bubble{position:absolute;right:var(--wikiware-bubble-right,max(12px,env(safe-area-inset-right)));bottom:calc(100% + 10px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--ink);border:1px solid var(--edge);box-shadow:0 2px 10px #0003}
+  .bubble{position:absolute;right:calc(var(--wikiware-bubble-right,max(12px,env(safe-area-inset-right))) + var(--story-width,0px));bottom:calc(100% + 10px);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--ink);border:1px solid var(--edge);box-shadow:0 2px 10px #0003}
   .bubble svg{width:20px;height:20px}
   .bubble.news::after{content:'';position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#2f80ed;border:2px solid var(--bg)}
   .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px}
@@ -230,13 +230,16 @@ function mount(options) {
     // What can be seen: the topmost part that fills the window, else the page's own background.
     const filling = document.elementsFromPoint(2, innerHeight / 3).filter((el) => { const r = el.getBoundingClientRect(); return el !== host && r.width > innerWidth * 0.9 && r.height > innerHeight * 0.6; });
     const bg = [...filling, document.body, html].reduce((found, el) => found || solid(el), null) || (getComputedStyle(html).colorScheme === 'dark' ? [18, 18, 18] : [255, 255, 255]);
-    const dark = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2] < 128, ink = dark ? 240 : 17;
-    theme = dark ? 'dark' : 'light';
+    const isDark = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 128;
+    theme = isDark(bg) ? 'dark' : 'light';
     const own = getComputedStyle(html).colorScheme, said = (own === 'normal' && document.querySelector('meta[name="color-scheme"]')?.content) || own;
     const exempt = /only/.test(said) || (/dark/.test(said) && matchMedia('(prefers-color-scheme: dark)').matches);
-    const mix = (part) => `rgb(${bg.slice(0, 3).map((c) => Math.round(c + (ink - c) * part)).join(',')})`;
-    const now = { '--bg': mix(0.03), '--ink': mix(1), '--soft': mix(0.72), '--edge': mix(0.16), '--tint': mix(0.08), 'color-scheme': `${exempt ? 'only ' : ''}${dark ? 'dark' : 'light'}`, 'font-family': getComputedStyle(document.body).fontFamily };
-    for (const [prop, value] of Object.entries(now)) for (const el of [host, seat]) if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value, 'important');
+    const on = (bg) => { const dark = isDark(bg), ink = dark ? 240 : 17;
+      const mix = (part) => `rgb(${bg.slice(0, 3).map((c) => Math.round(c + (ink - c) * part)).join(',')})`;
+      return { '--bg': mix(0.03), '--ink': mix(1), '--soft': mix(0.72), '--edge': mix(0.16), '--tint': mix(0.08), 'color-scheme': `${exempt ? 'only ' : ''}${dark ? 'dark' : 'light'}`, 'font-family': getComputedStyle(document.body).fontFamily }; };
+    // The answers lie on the ground of the part they are in, which may be another than the window's.
+    const under = seat.isConnected && !seat.classList.contains('boxed') && groundOf(seat.parentElement);
+    for (const [el, now] of [[host, on(bg)], [seat, on(under && under.from ? under.colors[0] : bg)]]) for (const [prop, value] of Object.entries(now)) if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value, 'important');
   }
   /** Puts the answers where they belong, also again after a page drew itself anew. */
   function sit() {
@@ -288,10 +291,14 @@ function mount(options) {
       if (room === 'page') html.style.setProperty('padding-bottom', `${tall}px`, 'important');
     }
   }
-  const look = () => { recheck(); dress(); sit(); place(); };
+  /** Behind an open dialog the page can't be measured: the browser says that nothing is there. */
+  const covered = () => !!document.querySelector(':modal') || !!document.querySelector('wikiware-signin')?.shadowRoot.querySelector(':modal');
+  const look = () => { if (covered()) return later(500); recheck(); dress(); sit(); place(); };
   let timer;
-  const soon = () => { clearTimeout(timer); timer = setTimeout(look, 160); };
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(look, ms); };
+  const soon = () => later(160);
   addEventListener('resize', soon);
+  addEventListener('transitionend', soon, true);   // a color that changes slowly is read again when it has arrived
   addEventListener('scroll', soon, { capture: true, passive: true });
   window.visualViewport?.addEventListener('resize', place);
   window.visualViewport?.addEventListener('scroll', place);
@@ -311,15 +318,38 @@ function mount(options) {
   const wear = (changes, still = '') => { if (own) own.wear(changes); paint.textContent = changes.map((c) => worn(c.css)).join('\n') + still; return pictures.show(changes.flatMap((c) => c.pictures || [])); };
   // Puts a change on; takes it off again if something protected got lost, or if its pictures found no place. Says why, or nothing.
   function tryOn(change) {
-    const before = guarded();
+    const before = guarded(), legible = wordsOf(host);
     const count = (changes) => changes.flatMap((c) => c.pictures || []).length;
     const placed = wear([...state.changes, change], STILL);
+    // A model that colors the ground often forgets the letters on it, and says that they can be read.
+    if (change.css) {
+      const faint = () => [...wordsOf(host)].filter(([el, now]) => now < 3 && legible.get(el) >= 3).length;
+      // A few rounds: a new ink is inherited, by parts on another ground too, which then need their own.
+      let best = change.css, least = faint();
+      for (let round = 0; round < 3 && least; round++) {
+        const inks = inksFor(legible, host);
+        if (!inks) break;
+        change.css = `${change.css}\n${inks}`; wear([...state.changes, change], STILL);
+        const now = faint();
+        if (now < least) { best = change.css; least = now; }
+      }
+      if (change.css !== best) { change.css = best; wear([...state.changes, change], STILL); }
+    }
     const nowhere = !change.css && !change.own && change.pictures && placed <= count(state.changes);
     // Pictures take room, so what stands below them may move down.
     const broke = lost(before, guarded(), { scroll: !!change.pictures });
     wear(broke || nowhere ? state.changes : [...state.changes, change]);
     return broke ? 'That would hide or cover something this page needs, so it was left as it was.'
       : nowhere ? 'Pictures were found, but not the place for them. Point at the part they should stand beside, and ask again.' : '';
+  }
+  /** Whether anyone could see this change. */
+  function shows(css) {
+    wear(state.changes, STILL);
+    const before = looks(host);
+    wear([...state.changes, { css }], STILL);
+    const same = looks(host) === before;
+    wear(state.changes);
+    return !same;
   }
   // Something protected may show up only later, a warning for one, or get lost only in another window size or state of the page.
   // So whenever the page moves, a part that isn't well to be seen is looked at without the changes too, and a change that
@@ -421,7 +451,7 @@ function mount(options) {
   }
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = wish.value.trim(), sent = files, at = describe(), reading = inView;
+    const text = wish.value.trim(), sent = files, at = describe(), aim = at ? target : null, reading = inView;
     if (!text || busy) return;
     let asked = null;
     const before = talk.filter((m) => !m.off).map(({ role, content }) => ({ role, content }));
@@ -431,8 +461,24 @@ function mount(options) {
     host.dispatchEvent(new Event('wikiware-asked', { bubbles: true }));   // for the record of the visit (visit.js)
     onEvent('wished', { wish: text });
     try {
-      const answer = await ask({ wish: text, page: outline({ host, words, closed, theme }), target: at, css: state.changes.map((c) => c.css).join('\n'), changes: state.changes, files: sent,
-        messages: [...before, { role: 'user', content: text }].slice(-7) });
+      const put = (content) => ask({ wish: text, page: outline({ host, words, closed, theme }), target: at, css: state.changes.map((c) => c.css).join('\n'), changes: state.changes, files: sent,
+        messages: [...before, { role: 'user', content }].slice(-7) });
+      let answer = await put(text);
+      // A model may change the whole page when one part was pointed at, or something that isn't there: it is told so and asked once more.
+      const flaw = (found) => {
+        const { css } = safeRules(found.css);
+        if (!css || found.pictures?.length) return '';
+        if (aim?.isConnected && !reaches(css, aim)) return 'This is about the part I pointed at, <pointed-at>, and the change has to be on that part.';
+        return !own?.take(found) && worn(css) && !shows(css) ? 'Your last CSS changed nothing that can be seen: its selectors or values don\'t fit this page. Use the names and colors in <page>, with plain values such as #bfb.' : '';
+      };
+      const wrong = flaw(answer);
+      if (wrong) {
+        const again = await put(`${text}\n\n(${wrong})`).catch(() => null);
+        if (again && safeRules(again.css).css && !flaw(again)) answer = again;
+        else if (!aim?.isConnected || reaches(safeRules(answer.css).css, aim)) answer = { ...answer, css: '', say: 'That changed nothing that can be seen, so the page is as it was. Try saying it another way.' };
+      }
+      // One of many parts with the same name was meant, unless the words say more.
+      if (aim?.isConnected && answer.css && !/\b(all|every\w*|each|both|these|those|others?|whole|entire|any)\b/i.test(text)) answer = { ...answer, css: narrow(safeRules(answer.css).css, aim) };
       const [said, changed] = apply(text, answer);
       Object.assign(talk[talk.length - 1], changed ? { change: true } : {});
       talk.push({ role: 'assistant', content: said.slice(0, 12000), ...(changed ? { change: true } : {}) });

@@ -92,18 +92,20 @@ class Refusal extends Error { constructor(status, words, account) { super(words)
 async function wish(body, address, started) {
     const messages = talkOf(body.messages), last = messages[messages.length - 1];
     if (!last || last.role !== "user") throw new Refusal(400, "Say what you think, or what should change.");
-    if (!limits.burstRateLimit(address)) throw new Refusal(429, "Too many requests. Try again in a minute.");
+    // On their own subscriptions one question comes here several times.
+    if (!(body.plans ? limits.burstRateLimit(`own:${address}`, 20) : limits.burstRateLimit(address))) throw new Refusal(429, "Too many requests. Try again in a minute.");
     const work = limits.verifyProofOfWork(body.pow);
     if (!work.valid) throw new Refusal(403, work.reason);
     const held = accounts.openPass(body.pass);
     if (body.pass && !held) throw new Refusal(401, "Your sign-in has run out. Sign in again.", "signin");
-    if (!held && !GATEWAY) throw new Refusal(503, "This site has no free AI: use AI you\u2019ve already paid for.");
-    if (!held && !(await limits.checkDailyIpLimit(address) && await limits.checkGlobalDailyCap())) throw new Refusal(503, USED_UP);
+    const over = held ? null : turns.viaBrowser(body.plans), own = held || over;
+    if (!own && !GATEWAY) throw new Refusal(503, "This site has no free AI: use AI you\u2019ve already paid for.");
+    if (!own && !(await limits.checkDailyIpLimit(address) && await limits.checkGlobalDailyCap())) throw new Refusal(503, USED_UP);
 
     const target = text(body.target, 3000), deadline = started + 240_000;
     const more = target ? { pointedAt: target.split("\n")[0] } : {};
-    const ask = held ? accounts.asker(held, { deadline })
-        : free.asker({ signIn, deadline, ...(GATEWAY.origin ? { origin: GATEWAY.origin } : {}), zone: text(body.zone, 60), log: (line) => console.log("[wikiware] model", JSON.stringify(line)) });
+    const ask = over || (held ? accounts.asker(held, { deadline })
+        : free.asker({ signIn, deadline, ...(GATEWAY.origin ? { origin: GATEWAY.origin } : {}), zone: text(body.zone, 60), log: (line) => console.log("[wikiware] model", JSON.stringify(line)) }));
     const files = await sourceFiles();
     try {
         const answer = await turns.answerTurn({
@@ -116,6 +118,7 @@ async function wish(body, address, started) {
                 ["source-files", files.join("\n")],
             ],
         }, ask);
+        if (answer.ask) return { ask: answer.ask, kept: answer.kept };
         await record.keep(record.rowOf(last.content, answer, more));
         const { say, css, pictures, later, cost } = answer;
         return { say, css, pictures, later, ...(held && cost !== null ? { cost } : {}) };
@@ -125,7 +128,7 @@ async function wish(body, address, started) {
         console.warn("[wikiware] no answer:", error.message, error.detail || "");
         if (usedUp) throw new Refusal(503, USED_UP);
         if (error.account) throw new Refusal(502, error.message, held ? error.account : undefined);
-        throw new Refusal(503, held ? "No answer came. Your words are still here, so you can try again." : "Free AI can\u2019t answer right now. Try again later, or use AI you\u2019ve already paid for.");
+        throw new Refusal(503, own ? "No answer came. Your words are still here, so you can try again." : "Free AI can\u2019t answer right now. Try again later, or use AI you\u2019ve already paid for.");
     }
 }
 

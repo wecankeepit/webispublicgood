@@ -13,19 +13,68 @@ const ACCOUNTS = {
   openrouter: { name: 'OpenRouter', on: 'your OpenRouter account' },
   copilot: { name: 'GitHub', on: 'your GitHub Copilot plan' },
 };
+/** For `gateway`, in both functions below: asks the subscriptions a person already has, through open-source software on a computer of their own. A site that passes it posts through `through`. */
+const BLOOMWINNOW = { title: 'Bloomwinnow', window: 'https://bloomwinnow.web.app/ask-for.html', lead: 'Subscribe to Gemini, Claude, ChatGPT, etc?',
+  icon: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='4'%20fill='%23000'/%3E%3Crect%20x='4'%20y='4'%20width='10'%20height='24'%20fill='%23ffe119'/%3E%3Crect%20x='16'%20y='4'%20width='12'%20height='11'%20fill='%233cb44b'/%3E%3Crect%20x='16'%20y='17'%20width='12'%20height='11'%20fill='%23fabed4'/%3E%3C/svg%3E" };
+
+/**
+ * The gateway's own small window, which signs a person in, asks their subscriptions and hands the answer back. The sign-in stays in
+ * there: this page only sends words and gets words. It lasts while that window is open. Null when the browser blocked it.
+ */
+function gatewayWindow(address, { changed, closed, problem }) {
+  const place = new URL(address).origin, win = window.open(address, 'wikiware-gateway', 'popup,width=460,height=680');
+  if (!win) return null;
+  const waiting = new Map();
+  let ready = false, over = '', doing = '', count = 0, open;
+  const opened = new Promise((done) => { open = done; });
+  const say = (message) => { if (!win.closed) win.postMessage(message, place); };
+  function end(words) {
+    if (over) return;
+    over = words; clearInterval(watch); removeEventListener('message', hear); open();
+    for (const { no } of waiting.values()) no(new Error(words));
+    waiting.clear(); closed();
+  }
+  function hear({ source, origin, data }) {
+    if (source !== win || origin !== place || !data || typeof data !== 'object') return;
+    if (data.type === 'bw-ready') { if (!ready) { ready = true; open(); changed(); } return; }
+    // Nothing of theirs to ask yet: the window stays open and explains, and this page goes back to what it had.
+    if (data.type === 'bw-failed' && data.kind === 'not_paired') { const words = 'Bloomwinnow asks your subscriptions through open-source software on a computer of yours. Its window says how to get it.'; if (!ready) problem(words); return end(words); }
+    const one = waiting.get(data.id);
+    if (!one) return;
+    if (data.type === 'bw-progress') { doing = typeof data.plan === 'string' && data.plan ? `${data.plan.slice(0, 40)} is ${data.state === 'queued' ? 'next' : 'working on it'}` : ''; changed(); return; }
+    if (data.type !== 'bw-answer' && data.type !== 'bw-failed') return;
+    waiting.delete(data.id); doing = ''; changed();
+    if (data.type === 'bw-answer' && typeof data.text === 'string') one.yes({ text: data.text, by: String(data.by || '').slice(0, 80) });
+    else one.no(new Error(String(data.say || 'No answer came.').slice(0, 400)));
+  }
+  addEventListener('message', hear);
+  const watch = setInterval(() => { if (win.closed) end('The Bloomwinnow window was closed, so no answer came.'); else if (!ready) say({ type: 'bw-hello' }); }, 400);
+  return {
+    get ready() { return ready; },
+    get doing() { return doing; },
+    async put(prompt) {
+      if (!ready) win.focus();
+      await opened;
+      if (over) throw new Error(over);
+      const id = `${Date.now()}-${count += 1}`;
+      return new Promise((yes, no) => { waiting.set(id, { yes, no }); say({ type: 'bw-ask', id, prompt }); });
+    },
+    close() { end('The question was stopped.'); win.close(); },
+  };
+}
 
 /**
  * `label`: the site as OpenRouter shows it. `copilot`: { clientId }, or null where it isn't offered. `free`: whether there is free AI to go
- * back to. `back`: the page a sign-in comes back to, this one when left out. With it, the address is put back to
+ * back to. `gateway`: the one whose window asks a person's own subscriptions. `back`: the page a sign-in comes back to, this one when left out. With it, the address is put back to
  * where the visitor was, before a page's own code reads it: GitHub returns only to addresses its app lists. `call`: how the server is reached, where it isn't POST /or/<what>.
  * `pages`: other addresses for the sign-in pages, for a test.
  */
-function ownAccount({ label, copilot = null, free = true, back = null, call = null, pages = {}, changed = () => {}, problem = () => {} }) {
+function ownAccount({ label, copilot = null, free = true, gateway = null, back = null, call = null, pages = {}, changed = () => {}, problem = () => {} }) {
   const FLAG = 'wikiware:openrouter';        // this browser signed in before, so ask the server at load
   const TRIP = 'wikiware:openrouter-trip';   // what to pick up again after the visit to the sign-in page
   const BACK = ['code', 'state', 'error', 'error_description', 'error_uri', 'iss'];   // what a sign-in page adds to the address
   const TROUBLE = 'The sign-in could not be checked. Try again.';
-  let state = { signedIn: false }, lastCost = null, busy = false;
+  let state = { signedIn: false }, lastCost = null, busy = false, plans = null;
 
   const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const random = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -71,10 +120,20 @@ function ownAccount({ label, copilot = null, free = true, back = null, call = nu
     busy = false; changed();
   }
 
+  function openPlans() {
+    plans?.close();
+    const mine = gatewayWindow(gateway.window, { changed, problem, closed: () => { if (plans === mine) { plans = null; changed(); } } });
+    plans = mine;
+    if (!mine) problem(`The browser blocked ${gateway.title}\u2019s window. Allow pop-ups for this site and try again.`);
+    changed();
+  }
+
   return {
-    get on() { return state.signedIn; },
+    get on() { return !!plans || state.signedIn; },
+    /** Whether the gateway's window answers now, so that there is no pass to lend. */
+    get plans() { return !!plans; },
     get busy() { return busy; },
-    get using() { return who(state.provider).on; },
+    get using() { return plans ? 'your own subscriptions' : who(state.provider).on; },
     get state() { return state; },
     /** What leave() was given before the visit to the sign-in page, or null. */
     luggage: trip ? trip.luggage || null : null,
@@ -82,6 +141,9 @@ function ownAccount({ label, copilot = null, free = true, back = null, call = nu
     get expected() { return state.signedIn || mine || flagged(); },
     /** Which AI answers, for the visitor, and what the button beside it does. */
     get line() {
+      if (plans) return { text: !plans.ready ? `Finish in ${gateway.title}\u2019s window to use your own subscriptions.`
+        : plans.doing ? `${plans.doing}, on your own subscriptions. Keep ${gateway.title}\u2019s window open.`
+          : `Using your own subscriptions through ${gateway.title}. Keep its window open.`, button: free ? 'Go back to free AI' : 'Stop using them' };
       if (state.signedIn) return {
         text: `Using ${who(state.provider).on}` + (typeof state.remaining === 'number' ? `, ${money(state.remaining)} left of the limit you set` : '')
           + (lastCost === null ? '.' : `. The last answer cost ${money(lastCost)}.`), button: free ? 'Go back to free AI' : 'Sign out' };
@@ -94,7 +156,7 @@ function ownAccount({ label, copilot = null, free = true, back = null, call = nu
       if (flagged()) { try { set(await ask('status')); } catch (_) { /* as if signed out, for this visit */ } }
     },
     /** Off to the provider's sign-in page. It comes back here with a code. `luggage` is what the page wants back then. */
-    leave: (provider, luggage = null) => during(async () => {
+    leave: (provider, luggage = null) => provider === 'plans' ? Promise.resolve(openPlans()) : during(async () => {
       const here = back || location.pathname;
       const verifier = random(32), mark = random(16);
       try { sessionStorage.setItem(TRIP, JSON.stringify({ provider, verifier, state: mark, back: back ? '' : here, from: location.pathname, luggage })); }
@@ -107,13 +169,29 @@ function ownAccount({ label, copilot = null, free = true, back = null, call = nu
       const page = provider === 'copilot' ? pages.copilot || 'https://github.com/login/oauth/authorize' : pages.openrouter || 'https://openrouter.ai/auth';
       location.assign(page + (page.includes('?') ? '&' : '?') + q);
     }),
-    signOut: () => during(async () => { await ask('signout'); set(null); }),
+    signOut: () => plans ? Promise.resolve(plans.close()) : during(async () => { await ask('signout'); set(null); }),
     /** Lends the key for one question. */
     async pass() {
       try { return (await ask('pass')).pass; } catch (err) { if (err.account === 'signin') set(null); throw err; }
     },
+    /**
+     * Sends a question to the site's server with whatever pays for it: `send(more)` posts `more` along and gives back what the server said. On
+     * their own subscriptions the server answers with a prompt, which goes to the gateway's window and comes back with the next post.
+     */
+    async through(send) {
+      if (!plans) return send(state.signedIn ? { pass: await this.pass() } : {});
+      const asker = plans, answers = [];
+      let kept = {}, by = '';
+      for (;;) {
+        const data = await send({ plans: { answers, by, kept } });
+        if (!data || typeof data.ask !== 'string') return data;
+        const got = await asker.put(data.ask).catch((err) => { throw Object.assign(err, { say: `${err.message} Your words are still here, so you can try again.`, account: 'plans' }); });
+        answers.push(got.text); kept = data.kept || {}; by = got.by;
+      }
+    },
     /** After an answer: what it cost, and what is left. */
     spent(cost) {
+      if (plans) return;
       lastCost = typeof cost === 'number' ? cost : null;
       changed();
       ask('status').then((now) => { if (state.signedIn) set(now); }).catch(() => {});
@@ -124,8 +202,7 @@ function ownAccount({ label, copilot = null, free = true, back = null, call = nu
 }
 
 /**
- * The window with the accounts to choose from. `copilot` and `gateway` ({ title, icon, lead? }) are listed when given; Copilot without a client id as
- * coming soon. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
+ * The window with the accounts to choose from. `copilot` is listed when given, without a client id as coming soon; `gateway` ({ title, icon, lead? }) when given. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
  * its colors with --signin-bg, --signin-ink, --signin-soft, --signin-edge and --signin-hover.
  */
 function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
@@ -185,4 +262,4 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
   };
 }
 
-export { ownAccount, accountWindow };
+export { ownAccount, accountWindow, BLOOMWINNOW };

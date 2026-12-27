@@ -118,7 +118,19 @@ function storyMarks(post, places) {
       const b = up.getBoundingClientRect();
       if (y < b.top || y > b.bottom) return { away: true };   // scrolled out of a part that scrolls by itself
     }
-    return { x, y, fixed, color: corner || side === 'after' || !el.parentElement ? css.color : getComputedStyle(el.parentElement).color, ground: corner ? ground || 'Canvas' : '' };
+    const beside = corner || side === 'after' || !el.parentElement ? el : el.parentElement;
+    return { x, y, fixed, color: legible(getComputedStyle(beside).color, beside), ground: corner ? ground || 'Canvas' : '' };
+  }
+
+  // A visitor's change may give the page a ground that the letters' own color can't be read on.
+  function legible(color, el) {
+    const parts = (c) => (/^rgba?\(/.test(c) ? c.match(/[\d.]+/g).map(Number) : null), light = (n) => n && n[0] * 0.3 + n[1] * 0.59 + n[2] * 0.11;
+    const clear = (s) => s.backgroundImage === 'none' && (parts(s.backgroundColor) || [])[3] < 0.5;
+    let up = el;
+    while (up && clear(getComputedStyle(up))) up = up.parentElement;
+    const under = up && getComputedStyle(up);
+    const at = !under ? 255 : under.backgroundImage === 'none' ? light(parts(under.backgroundColor)) : null, ink = light(parts(color));
+    return at == null || ink == null || Math.abs(at - ink) > 70 ? color : at > 128 ? '#111' : '#fff';
   }
 
   let there = '', due = false;

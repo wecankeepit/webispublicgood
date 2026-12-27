@@ -35,15 +35,15 @@ function pageText() {
   return out.join('\n').slice(0, 16_000);
 }
 
-function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = { clientId: '' }, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
+function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = { clientId: '' }, gateway = null, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
   const post = (body, leaving = false) => fetch(server, { method: 'POST', keepalive: leaving, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const visit = visitRecorder((part, leaving) => { post({ visit: part }, leaving).catch(() => {}); });
   visitWatch((message) => visit.take('page', message), watch);
 
   let box = null;
-  const own = ownAccount({ label: site, copilot, back, changed: () => account.changed?.(), problem: (said) => box?.tell(said) });
+  const own = ownAccount({ label: site, copilot, gateway, back, changed: () => account.changed?.(), problem: (said) => box?.tell(said) });
   let draft = '';
-  const choices = accountWindow({ copilot, pick: (provider) => { void own.leave(provider, { draft }); } });
+  const choices = accountWindow({ copilot, gateway, pick: (provider) => { void own.leave(provider, { draft }); } });
   const account = {
     get line() { return { ...own.line, busy: own.busy }; },
     act(typed) { if (own.on) void own.signOut(); else { draft = typed; choices.open(); } },
@@ -56,14 +56,17 @@ function startSite({ name, server, mark = name, site = location.hostname.replace
     onEvent(kind, detail) { if (kind === 'undone') visit.count('undo'); if (kind === 'reset') visit.count('reset'); onEvent(kind, detail); },
     async ask({ page, target, css, files, messages }) {
       const say = (words) => Object.assign(new Error(words), { say: words });
-      let res;
+      let data;
       try {
-        const lent = own.on ? { pass: await own.pass() } : {};
-        res = await post({ page, text: words === 'all' ? pageText() : '', target, css, files, messages, ...lent, pow: await work(mark), zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      } catch (error) { throw say(error instanceof TypeError ? 'The connection was lost. Your words are still here, so you can try again.' : error.message); }
-      const data = await res.json().catch(() => ({}));
-      if (data.account === 'signin') own.lost();
-      if (!res.ok) throw say(data.error || 'That did not work. Your words are still here, so you can try again.');
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        data = await own.through(async (more) => {
+          const res = await post({ page, text: words === 'all' ? pageText() : '', target, css, files, messages, ...more, pow: await work(mark), zone });
+          const got = await res.json().catch(() => ({}));
+          if (got.account === 'signin') own.lost();
+          if (!res.ok) throw say(got.error || 'That did not work. Your words are still here, so you can try again.');
+          return got;
+        });
+      } catch (error) { throw error.say ? error : say(error instanceof TypeError ? 'The connection was lost. Your words are still here, so you can try again.' : error.message); }
       if (own.on) own.spent(data.cost);
       return data;
     },
