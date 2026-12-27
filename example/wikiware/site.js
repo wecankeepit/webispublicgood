@@ -7,6 +7,7 @@
  *
  * `server` is the function's own address, because Hosting ends a request after 60 seconds. /or/** on the site's address must lead to the
  * same function (a rewrite), so that a sign-in's cookie is the site's. `mark` is `marks.work` of the settings. All else is what box.js takes.
+ * `changed` is called when the visitor's AI account changes, and `choose()` of what comes back opens the window to pick one: for a page with questions of its own.
  * The page's words go to the model with each question. On a page that shows someone's own things, mark those data-private, or pass
  * `words: 'public'` and `watch: { words: 'public' }` and mark what may go along data-public.
  */
@@ -35,13 +36,13 @@ function pageText() {
   return out.join('\n').slice(0, 16_000);
 }
 
-function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = null, gateway = null, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
+function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = null, gateway = null, back = '/', words = 'all', watch = {}, changed = () => {}, onEvent = () => {}, ...more }) {
   const post = (body, leaving = false) => fetch(server, { method: 'POST', keepalive: leaving, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const visit = visitRecorder((part, leaving) => { post({ visit: part }, leaving).catch(() => {}); });
   visitWatch((message) => visit.take('page', message), watch);
 
   let box = null;
-  const own = ownAccount({ label: site, copilot, gateway, back, changed: () => account.changed?.(), problem: (said) => box?.tell(said) });
+  const own = ownAccount({ label: site, copilot, gateway, back, changed: () => { account.changed?.(); changed(); }, problem: (said) => box?.tell(said) });
   let draft = '';
   const choices = accountWindow({ copilot, gateway, pick: (provider) => { void own.leave(provider, { draft }); } });
   const account = {
@@ -73,7 +74,7 @@ function startSite({ name, server, mark = name, site = location.hostname.replace
   });
   if (own.luggage?.draft) box.open(own.luggage.draft);
   void own.start();
-  return { ...box, own };
+  return { ...box, own, choose: () => choices.open() };
 }
 
 export { startSite };

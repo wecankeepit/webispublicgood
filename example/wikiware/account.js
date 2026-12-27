@@ -13,9 +13,10 @@ const ACCOUNTS = {
   openrouter: { name: 'OpenRouter', on: 'your OpenRouter account' },
   copilot: { name: 'GitHub', on: 'your GitHub Copilot plan' },
 };
-/** For `gateway`, in both functions below: asks the subscriptions a person already has, through open-source software on a computer of their own. A site that passes it posts through `through`. */
-const BLOOMWINNOW = { title: 'Bloomwinnow', window: 'https://bloomwinnow.web.app/ask-for.html', lead: 'Subscribe to Gemini, Claude, ChatGPT, etc?',
-  icon: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='4'%20fill='%23000'/%3E%3Crect%20x='4'%20y='4'%20width='10'%20height='24'%20fill='%23ffe119'/%3E%3Crect%20x='16'%20y='4'%20width='12'%20height='11'%20fill='%233cb44b'/%3E%3Crect%20x='16'%20y='17'%20width='12'%20height='11'%20fill='%23fabed4'/%3E%3C/svg%3E" };
+/** For `gateway`, in both functions below: asks the subscriptions a person already has, through onebrowser, open-source software on a computer of their own. Bloomwinnow carries the
+ *  questions to that computer, so the window that opens and its sign-in are Bloomwinnow's, and it says so there. A site that passes this posts through `through`. */
+const BLOOMWINNOW = { title: 'onebrowser', window: 'https://bloomwinnow.web.app/ask-for.html', lead: 'Subscribe to Gemini, Claude, ChatGPT, etc?',
+  icon: "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='5'%20fill='%23111'/%3E%3Crect%20x='5'%20y='6'%20width='22'%20height='20'%20rx='2.5'%20fill='none'%20stroke='%23fff'%20stroke-width='2'/%3E%3Cpath%20d='M5%2011.5h22M14%2016l2.5-1.5v8.5'%20fill='none'%20stroke='%23fff'%20stroke-width='2'/%3E%3C/svg%3E" };
 
 /**
  * The gateway's own small window, which signs a person in, asks their subscriptions and hands the answer back. The sign-in stays in
@@ -38,9 +39,9 @@ function gatewayWindow(address, { changed, closed, problem }) {
     if (source !== win || origin !== place || !data || typeof data !== 'object') return;
     if (data.type === 'bw-ready') { if (!ready) { ready = true; open(); changed(); } return; }
     // Nothing of theirs to ask yet: the window stays open and explains, and this page goes back to what it had.
-    if (data.type === 'bw-failed' && data.kind === 'not_paired') { const words = 'Bloomwinnow asks your subscriptions through open-source software on a computer of yours. Its window says how to get it.'; if (!ready) problem(words); return end(words); }
+    if (data.type === 'bw-failed' && data.kind === 'not_paired') { const words = 'onebrowser asks your subscriptions from a computer of yours. It is open-source software, and the window that opened says how to get it.'; if (!ready) problem(words); return end(words); }
     // Turned away before anything was asked: the person said no, or the site isn't one it answers.
-    if (data.type === 'bw-failed' && !data.id) { const words = String(data.say || 'Bloomwinnow did not let this site ask.').slice(0, 200); if (!ready) problem(words); return end(words); }
+    if (data.type === 'bw-failed' && !data.id) { const words = String(data.say || 'This site was not allowed to ask.').slice(0, 200); if (!ready) problem(words); return end(words); }
     const one = waiting.get(data.id);
     if (!one) return;
     if (data.type === 'bw-progress') { doing = typeof data.plan === 'string' && data.plan ? `${data.plan.slice(0, 40)} is ${data.state === 'queued' ? 'next' : 'working on it'}` : ''; changed(); return; }
@@ -50,7 +51,7 @@ function gatewayWindow(address, { changed, closed, problem }) {
     else one.no(new Error(String(data.say || 'No answer came.').slice(0, 400)));
   }
   addEventListener('message', hear);
-  const watch = setInterval(() => { if (win.closed) end('The Bloomwinnow window was closed, so no answer came.'); else if (!ready) say({ type: 'bw-hello' }); }, 400);
+  const watch = setInterval(() => { if (win.closed) end('onebrowser\u2019s window was closed, so no answer came.'); else if (!ready) say({ type: 'bw-hello' }); }, 400);
   return {
     get ready() { return ready; },
     get doing() { return doing; },

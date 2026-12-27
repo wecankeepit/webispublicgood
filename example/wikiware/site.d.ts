@@ -6,4 +6,5 @@ export function startSite(options: Omit<Options, 'site' | 'ask' | 'account'> & {
   copilot?: { clientId: string };
   /** BLOOMWINNOW of account.js, for the choice to ask one's own subscriptions. */ gateway?: { title: string; window: string; icon: string; lead?: string } | null;
   watch?: Record<string, unknown>;
-}): Box & { own: ReturnType<typeof ownAccount> };
+  /** Called when the visitor's AI account changes. */ changed?: () => void;
+}): Box & { own: ReturnType<typeof ownAccount>; /** Opens the window to pick an account. */ choose(): void };
