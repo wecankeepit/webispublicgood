@@ -3,7 +3,7 @@
  * site.js: the prompt box with everything around it, for a site that needs nothing special: the visitor's own AI account, the record
  * of the visit, and the asking. Its other half is server/site.js. A site calls it once, when its page is there:
  *
- *   startSite({ name: 'kites', server: 'https://...cloudfunctions.net/wikiware', copilot: { clientId: '' }, protect: ['#pay'], suggestions: ['...'] })
+ *   startSite({ name: 'kites', server: 'https://...cloudfunctions.net/wikiware', protect: ['#pay'], suggestions: ['...'] })
  *
  * `server` is the function's own address, because Hosting ends a request after 60 seconds. /or/** on the site's address must lead to the
  * same function (a rewrite), so that a sign-in's cookie is the site's. `mark` is `marks.work` of the settings. All else is what box.js takes.
@@ -35,7 +35,7 @@ function pageText() {
   return out.join('\n').slice(0, 16_000);
 }
 
-function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = { clientId: '' }, gateway = null, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
+function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = null, gateway = null, back = '/', words = 'all', watch = {}, onEvent = () => {}, ...more }) {
   const post = (body, leaving = false) => fetch(server, { method: 'POST', keepalive: leaving, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const visit = visitRecorder((part, leaving) => { post({ visit: part }, leaving).catch(() => {}); });
   visitWatch((message) => visit.take('page', message), watch);

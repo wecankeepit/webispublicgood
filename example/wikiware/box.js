@@ -479,7 +479,8 @@ function mount(options) {
         const seen = shows(css);
         if (!seen) return 'Your last CSS changed nothing that can be seen: its selectors or values don\'t fit this page. Use the names and colors in <page>, with plain values such as #bfb.';
         // A page with two looks may have got the color in the one that isn't showing.
-        return shade && isDark(seen) !== (shade === 'dark') ? `With your last CSS the page's background came out as rgb(${seen.slice(0, 3)}), which is not ${shade}. The page shows its ${theme} look now: that look has to get the ${shade} background I asked for.` : '';
+        const mark = html.dataset.theme ? `[data-theme="${html.dataset.theme}"]` : ['dark', 'light'].filter((c) => html.classList.contains(c)).map((c) => `.${c}`)[0];
+        return shade && isDark(seen) !== (shade === 'dark') ? `With your last CSS the page's background came out as rgb(${seen.slice(0, 3)}), which is not ${shade}. The page shows its ${theme} look now: that look has to get the ${shade} background I asked for${mark ? `, so give the ${shade} value to :root${mark} too, not only to :root` : ''}.` : '';
       };
       const wrong = flaw(answer), missed = shade && /came out as/.test(wrong);
       if (wrong) {

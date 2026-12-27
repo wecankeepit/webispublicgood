@@ -204,7 +204,7 @@ function ownAccount({ label, copilot = null, free = true, gateway = null, back =
 }
 
 /**
- * The window with the accounts to choose from. `copilot` is listed when given, without a client id as coming soon; `gateway` ({ title, icon, lead? }) when given. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
+ * The window with the accounts to choose from. `copilot` is listed only with a client id; `gateway` ({ title, icon, lead? }) when given. `pick(provider)` gets "openrouter", "copilot" or "plans" (the gateway's). It stands apart from the page's own styles; the page sets
  * its colors with --signin-bg, --signin-ink, --signin-soft, --signin-edge and --signin-hover.
  */
 function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
@@ -222,11 +222,9 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
     .close { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; padding: 0; font-size: 21px; line-height: 1; color: var(--signin-soft, #666); background: none; border: 0; border-radius: 50%; }
     .list { display: grid; gap: 10px; margin: 20px 0 16px; }
     .choice { position: relative; min-height: 46px; padding: 10px 36px; font-size: 15px; color: inherit; background: none; border: 1px solid var(--signin-edge, #ccc); border-radius: 10px; }
-    .close:hover, .choice:hover:not(:disabled) { background: var(--signin-hover, #f1f5f9); }
-    .choice:disabled { cursor: default; color: var(--signin-soft, #666); }
+    .close:hover, .choice:hover { background: var(--signin-hover, #f1f5f9); }
     .choice svg, .choice img { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; margin-top: -10px; fill: currentColor; }
     .lead { display: block; margin-bottom: 3px; font-size: 13px; line-height: 1.3; text-wrap: balance; color: var(--signin-soft, #666); }
-    small { display: block; margin-top: 3px; font-size: 12px; }
   </style>
   <dialog aria-labelledby="title" aria-describedby="text">
     <button type="button" class="close" aria-label="Close">\u00d7</button>
@@ -234,7 +232,7 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
     <p id="text">Sign in to an account you have. What you ask here then runs on it.</p>
     <div class="list">
       <button type="button" class="choice" data-account="openrouter">${icon('M16.778 1.844v1.919q-.569-.026-1.138-.032-.708-.008-1.415.037c-1.93.126-4.023.728-6.149 2.237-2.911 2.066-2.731 1.95-4.14 2.75-.396.223-1.342.574-2.185.798-.841.225-1.753.333-1.751.333v4.229s.768.108 1.61.333c.842.224 1.789.575 2.185.799 1.41.798 1.228.683 4.14 2.75 2.126 1.509 4.22 2.11 6.148 2.236.88.058 1.716.041 2.555.005v1.918l7.222-4.168-7.222-4.17v2.176c-.86.038-1.611.065-2.278.021-1.364-.09-2.417-.357-3.979-1.465-2.244-1.593-2.866-2.027-3.68-2.508.889-.518 1.449-.906 3.822-2.59 1.56-1.109 2.614-1.377 3.978-1.466.667-.044 1.418-.017 2.278.02v2.176L24 6.014Z')}Continue with OpenRouter</button>
-      ${copilot ? `<button type="button" class="choice" data-account="copilot"${copilot.clientId ? '' : ' disabled'}>${icon('M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z')}Continue with GitHub Copilot${copilot.clientId ? '' : '<small>Coming soon</small>'}</button>` : ''}
+      ${copilot?.clientId ? `<button type="button" class="choice" data-account="copilot">${icon('M23.922 16.997C23.061 18.492 18.063 22.02 12 22.02 5.937 22.02.939 18.492.078 16.997A.641.641 0 0 1 0 16.741v-2.869a.883.883 0 0 1 .053-.22c.372-.935 1.347-2.292 2.605-2.656.167-.429.414-1.055.644-1.517a10.098 10.098 0 0 1-.052-1.086c0-1.331.282-2.499 1.132-3.368.397-.406.89-.717 1.474-.952C7.255 2.937 9.248 1.98 11.978 1.98c2.731 0 4.767.957 6.166 2.093.584.235 1.077.546 1.474.952.85.869 1.132 2.037 1.132 3.368 0 .368-.014.733-.052 1.086.23.462.477 1.088.644 1.517 1.258.364 2.233 1.721 2.605 2.656a.841.841 0 0 1 .053.22v2.869a.641.641 0 0 1-.078.256Zm-11.75-5.992h-.344a4.359 4.359 0 0 1-.355.508c-.77.947-1.918 1.492-3.508 1.492-1.725 0-2.989-.359-3.782-1.259a2.137 2.137 0 0 1-.085-.104L4 11.746v6.585c1.435.779 4.514 2.179 8 2.179 3.486 0 6.565-1.4 8-2.179v-6.585l-.098-.104s-.033.045-.085.104c-.793.9-2.057 1.259-3.782 1.259-1.59 0-2.738-.545-3.508-1.492a4.359 4.359 0 0 1-.355-.508Zm2.328 3.25c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm-5 0c.549 0 1 .451 1 1v2c0 .549-.451 1-1 1-.549 0-1-.451-1-1v-2c0-.549.451-1 1-1Zm3.313-6.185c.136 1.057.403 1.913.878 2.497.442.544 1.134.938 2.344.938 1.573 0 2.292-.337 2.657-.751.384-.435.558-1.15.558-2.361 0-1.14-.243-1.847-.705-2.319-.477-.488-1.319-.862-2.824-1.025-1.487-.161-2.192.138-2.533.529-.269.307-.437.808-.438 1.578v.021c0 .265.021.562.063.893Zm-1.626 0c.042-.331.063-.628.063-.894v-.02c-.001-.77-.169-1.271-.438-1.578-.341-.391-1.046-.69-2.533-.529-1.505.163-2.347.537-2.824 1.025-.462.472-.705 1.179-.705 2.319 0 1.211.175 1.926.558 2.361.365.414 1.084.751 2.657.751 1.21 0 1.902-.394 2.344-.938.475-.584.742-1.44.878-2.497Z')}Continue with GitHub Copilot</button>` : ''}
     </div>
     <p>You can go back${free ? ' to free AI' : ''} at any time.</p>
   </dialog>`;
@@ -249,7 +247,7 @@ function accountWindow({ copilot = null, gateway = null, free = true, pick }) {
   const dialog = root.querySelector('dialog');
   dialog.addEventListener('click', (e) => {
     const choice = e.target.closest('[data-account]');
-    if (choice) { if (!choice.disabled) { dialog.close(); pick(choice.dataset.account); } return; }
+    if (choice) { dialog.close(); pick(choice.dataset.account); return; }
     if (e.target.closest('.close')) return dialog.close();
     if (e.target !== dialog) return;   // on the page behind the window
     const r = dialog.getBoundingClientRect();
