@@ -2,10 +2,12 @@
 import { startSite } from './wikiware/site.js';
 import { BLOOMWINNOW } from './wikiware/account.js';
 
+const gateway = '@GATEWAY@' ? BLOOMWINNOW : null;   // only for an address that Bloomwinnow knows, which is the case where site.json has a gateway
 startSite({
   name: 'webispublicgood',
   server: '@SERVER@',
-  gateway: '@GATEWAY@' ? BLOOMWINNOW : null,   // only for an address that Bloomwinnow knows, which is the case where site.json has a gateway
+  tab: gateway?.tab,
+  gateway,
   room: 'site',
   protect: ['#about'],
   suggestions: ['What are the oldest books here?', 'How do you tell two editions from two books?', 'Make the titles larger'],

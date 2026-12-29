@@ -32,7 +32,7 @@ const { site: SITE, gateway: GATEWAY, copilot = {}, secrets = [], box: BOX = {} 
 const FILE_CHARS = 60_000;
 const LIGHT_MAX = 60;    // a minute, for calls that ask no model
 const LIST_MS = 6 * 3_600_000;
-const USED_UP = "Today\u2019s free AI is used up. It comes back at midnight UTC, or you can use AI you\u2019ve already paid for.";
+const USED_UP = "Today\u2019s free AI is used up. It comes back at midnight UTC, or you can use your own AI, free or paid.";
 const NAME = new URL(SITE.address).hostname.replace(/^www\./, "");
 
 if (BOX.database) {
@@ -99,7 +99,7 @@ async function wish(body, address, started) {
     const held = accounts.openPass(body.pass);
     if (body.pass && !held) throw new Refusal(401, "Your sign-in has run out. Sign in again.", "signin");
     const over = held ? null : turns.viaBrowser(body.plans), own = held || over;
-    if (!own && !GATEWAY) throw new Refusal(503, "This site has no free AI: use AI you\u2019ve already paid for.");
+    if (!own && !GATEWAY) throw new Refusal(503, "This site has no free AI: use your own AI, free or paid.");
     if (!own && !(await limits.checkDailyIpLimit(address) && await limits.checkGlobalDailyCap())) throw new Refusal(503, USED_UP);
 
     const target = text(body.target, 3000), deadline = started + 240_000;
@@ -128,7 +128,7 @@ async function wish(body, address, started) {
         console.warn("[wikiware] no answer:", error.message, error.detail || "");
         if (usedUp) throw new Refusal(503, USED_UP);
         if (error.account) throw new Refusal(502, error.message, held ? error.account : undefined);
-        throw new Refusal(503, own ? "No answer came. Your words are still here, so you can try again." : "Free AI can\u2019t answer right now. Try again later, or use AI you\u2019ve already paid for.");
+        throw new Refusal(503, own ? "No answer came. Your words are still here, so you can try again." : "Free AI can\u2019t answer right now. Try again later, or use your own AI, free or paid.");
     }
 }
 

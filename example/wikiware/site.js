@@ -8,11 +8,13 @@
  * `server` is the function's own address, because Hosting ends a request after 60 seconds. /or/** on the site's address must lead to the
  * same function (a rewrite), so that a sign-in's cookie is the site's. `mark` is `marks.work` of the settings. All else is what box.js takes.
  * `changed` is called when the visitor's AI account changes, and `choose()` of what comes back opens the window to pick one: for a page with questions of its own.
+ * `tab: BLOOMWINNOW.tab` lets free AI answer in the visitor's own browser when this server has no answer or is slow (tab.js). A Content-Security-Policy then needs that address in `frame-src`.
  * The page's words go to the model with each question. On a page that shows someone's own things, mark those data-private, or pass
  * `words: 'public'` and `watch: { words: 'public' }` and mark what may go along data-public.
  */
 import { mount } from './box.js';
 import { ownAccount, accountWindow } from './account.js';
+import { tabAI } from './tab.js';
 import { visitRecorder, visitWatch } from './visit.js';
 
 /** A little work before each question, so that asking by the thousand costs something: a hash that begins with four zeros. */
@@ -36,12 +38,12 @@ function pageText() {
   return out.join('\n').slice(0, 16_000);
 }
 
-function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = null, gateway = null, back = '/', words = 'all', watch = {}, changed = () => {}, onEvent = () => {}, ...more }) {
+function startSite({ name, server, mark = name, site = location.hostname.replace(/^www\./, ''), copilot = null, gateway = null, tab = null, back = '/', words = 'all', watch = {}, changed = () => {}, onEvent = () => {}, ...more }) {
   const post = (body, leaving = false) => fetch(server, { method: 'POST', keepalive: leaving, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const visit = visitRecorder((part, leaving) => { post({ visit: part }, leaving).catch(() => {}); });
   visitWatch((message) => visit.take('page', message), watch);
 
-  let box = null;
+  let box = null, near = null;
   const own = ownAccount({ label: site, copilot, gateway, back, changed: () => { account.changed?.(); changed(); }, problem: (said) => box?.tell(said) });
   let draft = '';
   const choices = accountWindow({ copilot, gateway, pick: (provider) => { void own.leave(provider, { draft }); } });
@@ -54,7 +56,7 @@ function startSite({ name, server, mark = name, site = location.hostname.replace
     name, site, account, words, attach: true,
     note: 'Only you see your changes. What you type is saved to help improve the site and goes to AI models, some of them free services that may keep it.',
     ...more,
-    onEvent(kind, detail) { if (kind === 'undone') visit.count('undo'); if (kind === 'reset') visit.count('reset'); onEvent(kind, detail); },
+    onEvent(kind, detail) { if (kind === 'opened') near?.start(); if (kind === 'undone') visit.count('undo'); if (kind === 'reset') visit.count('reset'); onEvent(kind, detail); },
     async ask({ page, target, css, files, messages }) {
       const say = (words) => Object.assign(new Error(words), { say: words });
       let data;
@@ -66,12 +68,13 @@ function startSite({ name, server, mark = name, site = location.hostname.replace
           if (got.account === 'signin') own.lost();
           if (!res.ok) throw say(got.error || 'That did not work. Your words are still here, so you can try again.');
           return got;
-        });
+        }, near);
       } catch (error) { throw error.say ? error : say(error instanceof TypeError ? 'The connection was lost. Your words are still here, so you can try again.' : error.message); }
       if (own.on) own.spent(data.cost);
       return data;
     },
   });
+  if (tab) near = tabAI({ address: tab, home: box.under });
   if (own.luggage?.draft) box.open(own.luggage.draft);
   void own.start();
   return { ...box, own, choose: () => choices.open() };
