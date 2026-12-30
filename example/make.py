@@ -48,7 +48,7 @@ def main():
     page = page.replace(script.group(0), '<script src="list.js"></script>' + ('\n<script type="module" src="page.js"></script>' if site["server"] else ""))
     page = once(page, "</head>", ICON + STYLE + "</head>")
     page = once(page, '<div id="say" role="status"></div>', '<div id="say" role="status"></div>\n<p id="about">An example: '
-                f'well-known books from <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. <a href="{CODE}" target="_blank" rel="noopener">How the list is made, and the code</a></p>')
+                f'well-known books from <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. The number after a book says how many wikis have a page about it. <a href="{CODE}" target="_blank" rel="noopener">How the list is made, and the code</a></p>')
     (dist / "index.html").write_text(page, encoding="utf-8")
 
     if site["server"]:
