@@ -1,0 +1,15 @@
+{
+  "parts": {
+    "title": { "at": "h1", "side": "after", "name": "webispublicgood", "whole": true },
+    "prompt-box": { "at": "wikiware-box .spot", "side": "after", "name": "the box at the bottom", "control": true, "corner": false },
+    "order": { "at": ".bar fieldset", "name": "the order of the list" },
+    "go": { "at": ".bar form", "name": "going to a place in the list" },
+    "line": { "at": "#rail", "name": "the line of the whole list" },
+    "list": { "at": "#say", "side": "after", "name": "the list" },
+    "score": { "at": "#about", "side": "after", "name": "the number after a book" },
+    "example": { "at": "#about", "side": "after", "name": "the number after a book" },
+    "editions": { "name": "telling a new book from an edition" },
+    "translation": { "name": "the titles in English" },
+    "cost": { "name": "what it costs" }
+  }
+}

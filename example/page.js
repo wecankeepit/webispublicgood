@@ -9,6 +9,7 @@ startSite({
   tab: gateway?.tab,
   gateway,
   room: 'site',
+  story: 'story.json',
   protect: ['#about'],
   suggestions: ['What are the oldest books here?', 'How do you tell two editions from two books?', 'Make the titles larger'],
 });

@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -57,6 +58,8 @@ def main():
         (dist / "wikiware").mkdir()
         for f in (HERE / "wikiware").glob("*.js"):
             shutil.copy(f, dist / "wikiware")
+        # How the site came to be, for the question marks beside its parts.
+        subprocess.run(["node", "functions/wikiware/story.js", "../annotations.json", "story.parts.json", "dist/story.json"], cwd=HERE, check=True)
     shutil.copy(HERE / "site.json", HERE / "functions" / "site.json")
 
 

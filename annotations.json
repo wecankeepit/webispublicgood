@@ -1,0 +1,217 @@
+[
+ {
+  "id": "a001",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "The human would like to know what books people have really written. Each is to stand on a list exactly once, with the name of its author, the year and the title in English.",
+  "about": [
+   {
+    "project": true
+   }
+  ]
+ },
+ {
+  "id": "a002",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "Catalogues have a separate entry for every edition. The human isn’t interested in these but in the book itself, in the year in which it first appeared. So all later editions and translations belong to that one entry.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a003",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "Abridged versions don’t count either. But a new novel that was inspired by an old one is a book of its own, however plainly it shows where it comes from.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a004",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "Where does the one end and the other begin? They propose a test for it. If those who know the original would hardly want to read the later book any more, it is only another version. If it makes them all the more curious, it is a new work.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a005",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "Collections are the hardest case. Whoever puts tales between two covers for the first time has made a new book. Whoever later adds a few to them or leaves some out hasn’t.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a006",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "How often a book was printed again and translated says something about its influence. The human wants to use this to give the books an order of importance.",
+  "about": [
+   {
+    "part": "score"
+   }
+  ]
+ },
+ {
+  "id": "a007",
+  "date": "2026-09-06",
+  "subject": "human",
+  "text": "A common definition of a book goes by the number of pages. It would shut out many children’s books, and for that reason the human doesn’t like it.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a008",
+  "date": "2026-09-07",
+  "subject": "human",
+  "text": "There should be only English on the list. If a book was first written in another language, that language is to be mentioned.",
+  "about": [
+   {
+    "part": "translation"
+   }
+  ]
+ },
+ {
+  "id": "a009",
+  "date": "2026-09-08",
+  "subject": "human",
+  "text": "The entries are gone through from the oldest to the latest. In this way one learns early which books return again and again.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a010",
+  "date": "2026-09-09",
+  "subject": "human",
+  "text": "The same book can stand under different names, and the titles are hardly ever written in quite the same way. Fixed rules will therefore never be enough to recognize it, the human thinks. Somebody has to read and weigh the entries, and that is work for a language model.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a011",
+  "date": "2026-12-22",
+  "subject": "human",
+  "text": "In the first version far too many titles are still in other languages. Well-known books are to have the names by which English readers know them, and not a literal translation.",
+  "about": [
+   {
+    "part": "translation"
+   }
+  ]
+ },
+ {
+  "id": "a012",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "Every line should be built in the same way, with last name, year and title. Without capitals and punctuation in the titles one would pay more attention to what they mean, the human thinks. Only the language at the end is to begin with a capital, so that it stands out.",
+  "about": [
+   {
+    "part": "line"
+   },
+   {
+    "part": "list"
+   }
+  ]
+ },
+ {
+  "id": "a013",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "Here and there a line still names the number of an edition. This can’t be right on a list that has only first appearances.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a014",
+  "date": "2026-12-23",
+  "subject": "human",
+  "text": "Handwritten books belong on the list as well. For the human it doesn’t matter whether something ever went through a publisher, as long as anybody can go and read it.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a015",
+  "date": "2026-12-26",
+  "subject": "human",
+  "text": "All this is to become a site that shows nothing but the list. The title says that people have made language, and gives the first and the last year.",
+  "about": [
+   {
+    "part": "title"
+   }
+  ]
+ },
+ {
+  "id": "a016",
+  "date": "2026-12-26",
+  "subject": "human",
+  "text": "Each line ends with a number that shows how far the book has spread. The human wants it there without any explanation.",
+  "about": [
+   {
+    "part": "score"
+   }
+  ]
+ },
+ {
+  "id": "a017",
+  "date": "2026-12-26",
+  "subject": "human",
+  "text": "A list like this can become very long, and the page has to remain quick all the same. So it needs an index, in which any place can be looked up at once.",
+  "about": [
+   {
+    "part": "go"
+   },
+   {
+    "part": "order"
+   }
+  ]
+ },
+ {
+  "id": "a018",
+  "date": "2026-12-26",
+  "subject": "human",
+  "text": "The human reads here and there in the list, and finds some of the best-known ancient authors with the same work on several lines.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ },
+ {
+  "id": "a019",
+  "date": "2026-12-28",
+  "subject": "human",
+  "text": "How can one tell whether the list is getting better? Chance samples find too little. They suggest a fixed set of difficult cases, with books that exist in countless editions, books that only resemble each other, and books that might be swallowed by mistake. Every change is to be measured against it.",
+  "about": [
+   {
+    "part": "editions"
+   }
+  ]
+ }
+]
